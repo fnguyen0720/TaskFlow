@@ -178,14 +178,14 @@ test("a remembered browser session restores across reload and revokes on sign-ou
   await page.getByPlaceholder("Email address").fill(email);
   await page.getByPlaceholder("Password").fill(password);
   await page.getByRole("button", { name: "Sign In" }).click();
-  await expect(page.locator(".account-identity-email")).toHaveText(email);
+  await expect(page.locator(".account-identity-email")).toHaveAttribute("title", email);
 
   const cookie = (await context.cookies()).find(item => item.name === "taskflow_session");
   expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Strict", path: "/browser-session" });
   expect(cookie.expires).toBeGreaterThan(Date.now() / 1000 + 29 * 86400);
 
   await page.reload();
-  await expect(page.locator(".account-identity-email")).toHaveText(email);
+  await expect(page.locator(".account-identity-email")).toHaveAttribute("title", email);
   await page.getByRole("button", { name: /Log out/ }).click();
   await expect(page.getByRole("button", { name: "Sign In" })).toBeEnabled();
   expect((await context.cookies()).some(item => item.name === "taskflow_session")).toBe(false);
