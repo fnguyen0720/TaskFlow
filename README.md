@@ -60,6 +60,10 @@ Choose **Try interactive demo** on the sign-in screen or open [the demo link](ht
 - Open the command palette with **Ctrl/⌘ + K** to search and navigate quickly.
 - Use a responsive mobile layout, keyboard-friendly dialogs, accessible focus states, and an installable **online-only PWA**. Offline task editing and synchronization are **not** supported.
 
+### Language
+
+Use **English / Tiếng Việt** on the sign-in page or dashboard to switch the main workspace and Copilot controls. The choice is saved in your browser. In Vietnamese mode Copilot is asked to respond in Vietnamese. Task and project names stay as entered. Some secondary screens still use English.
+
 ### Productivity intelligence
 - Inspect seven-day upcoming deadlines, priority mix, 30-day recorded completion events, and owner-scoped dependency bottlenecks.
 - The deterministic Bottleneck Coach works without an AI provider. The optional AI explanation sends **only aggregated numeric metrics and a server-validated insight code** to OpenAI after the user explicitly checks consent and requests an explanation. Task titles, descriptions, notes, task IDs, and account details are not sent.

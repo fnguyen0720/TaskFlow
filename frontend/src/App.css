@@ -2432,3 +2432,18 @@ html, body, #root {
   font-size: 16px;
   font-weight: 700;
 }
+
+.language-select {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid #63528d;
+  border-radius: 7px;
+  background: #242233;
+  color: #efedf6;
+}
+
+.auth-page > .language-select {
+  align-self: flex-end;
+  margin: 0 0 12px;
+}

@@ -1,3 +1,4 @@
+import { useLanguage, LanguageSelect } from "./i18n/Language.jsx";
 import { useCallback, useEffect, useState } from "react";
 import AccountRecovery, { isResetLink } from "./components/auth/AccountRecovery.jsx";
 import DemoWorkspace from "./components/demo/DemoWorkspace.jsx";
@@ -33,6 +34,7 @@ import { buildNotifications } from "./utils/notificationCenter.js";
 import { remindersDue } from "./utils/reminders.js";
 
 function LiveApp({ onDemo }) {
+  const { t } = useLanguage();
   const [recoveryScreen, setRecoveryScreen] = useState(isResetLink);
   const [detailId, setDetailId] = useState(null);
   const [focusId, setFocusId] = useState(null);
@@ -330,19 +332,20 @@ function LiveApp({ onDemo }) {
   return (
     <div className="app auth-page">
       <h1>TaskFlow</h1>
+      <LanguageSelect />
       <p className="subtitle">
-        Stay organized. Get things done.
+        {t("Stay organized. Get things done.")}
       </p>
 
       {recoveryScreen ? <AccountRecovery key="recovery" initialEmail={authEmail}
-        onBack={() => setRecoveryScreen(false)} backLabel={token ? "Back to TaskFlow" : "Back to sign in"} /> : <form onSubmit={handleAuth} className="auth-form">
+        onBack={() => setRecoveryScreen(false)} backLabel={t(token ? "Back to TaskFlow" : "Back to sign in")} /> : <form onSubmit={handleAuth} className="auth-form">
         <h2>
           {authMode === "login"
-            ? "Welcome back"
-            : "Create your account"}
+            ? t("Welcome back")
+            : t("Create your account")}
         </h2>
 
-        {sessionNotice && <p role="status" className="auth-success">{sessionNotice}</p>}
+        {sessionNotice && <p role="status" className="auth-success">{t(sessionNotice)}</p>}
         {authError && (
           <p
             role="alert"
@@ -352,13 +355,13 @@ function LiveApp({ onDemo }) {
                 : "auth-error"
             }
           >
-            {authError}
+            {t(authError)}
           </p>
         )}
 
         <input
           type="email"
-          placeholder="Email address"
+          placeholder={t("Email address")}
           autoComplete="email"
           value={authEmail}
           onChange={(e) => setAuthEmail(e.target.value)}
@@ -367,7 +370,7 @@ function LiveApp({ onDemo }) {
 
         <input
           type="password"
-          placeholder="Password"
+          placeholder={t("Password")}
           autoComplete={
             authMode === "login"
               ? "current-password"
@@ -380,16 +383,16 @@ function LiveApp({ onDemo }) {
 
         {authMode === "login" && <label className="auth-remember">
           <input type="checkbox" checked={rememberMe} onChange={event => setRememberMe(event.target.checked)} />
-          Remember me for 30 days
+          {t("Remember me for 30 days")}
         </label>}
-        {retrySession && <button type="button" onClick={retrySession}>Restore session</button>}
-        {retryLogout && <button type="button" disabled={authLoading} onClick={retryLogout}>Finish signing out</button>}
+        {retrySession && <button type="button" onClick={retrySession}>{t("Restore session")}</button>}
+        {retryLogout && <button type="button" disabled={authLoading} onClick={retryLogout}>{t("Finish signing out")}</button>}
         <button type="submit" disabled={authLoading || Boolean(retryLogout)}>
           {authLoading
-            ? "Please wait..."
+            ? t("Please wait...")
             : authMode === "login"
-              ? "Sign In"
-              : "Create Account"}
+              ? t("Sign In")
+              : t("Create Account")}
         </button>
 
         <button
@@ -398,14 +401,14 @@ function LiveApp({ onDemo }) {
           onClick={switchAuthMode}
         >
           {authMode === "login"
-            ? "Need an account? Register"
-            : "Already have an account? Sign in"}
+            ? t("Need an account? Register")
+            : t("Already have an account? Sign in")}
         </button>
         {authMode === "login" && <button type="button" className="auth-switch"
-          onClick={() => setRecoveryScreen(true)}>Forgot password?</button>}
+          onClick={() => setRecoveryScreen(true)}>{t("Forgot password?")}</button>}
       </form>}
       {!recoveryScreen && !token && <button type="button" className="demo-entry-button" onClick={onDemo}>
-        <span aria-hidden="true">▶</span> Try interactive demo <span aria-hidden="true">↗</span>
+        <span aria-hidden="true">▶</span> {t("Try interactive demo")} <span aria-hidden="true">↗</span>
       </button>}
     </div>
   );
@@ -419,7 +422,7 @@ function LiveApp({ onDemo }) {
         <div className={"notification " + (notification.type === "error" ? "notification-error" : "notification-success")} role={notification.type === "error" ? "alert" : "status"}>
           <span>{notification.type === "error" ? "!" : "✓"}</span>
           <span>{notification.message}</span>
-          <button type="button" className="notification-close" onClick={() => setNotification(null)} aria-label="Dismiss notification">×</button>
+          <button type="button" className="notification-close" onClick={() => setNotification(null)} aria-label={t("Dismiss notification")}>×</button>
         </div>
       )}
       <EmailVerificationNotice token={token} />
@@ -428,7 +431,7 @@ function LiveApp({ onDemo }) {
         accountIdentity={accountIdentity} onOpenTask={setDetailId} onOpenCommand={() => setCommandOpen(true)}
         onOpenPreferences={() => setPreferencesOpen(true)} preferencesReady={viewPreferences.status === "ready"} />
       {(loading || readStatus === "pending") && !error ? (
-        <section className="workspace-loading" role="status" aria-live="polite" aria-label="Loading workspace">
+        <section className="workspace-loading" role="status" aria-live="polite" aria-label={t("Loading workspace")}>
           <div className="workspace-loading-heading" />
           <div className="workspace-loading-cards" aria-hidden="true">
             {Array.from({ length: 4 }, (_, index) => <div key={index} className="workspace-loading-card" />)}
@@ -449,7 +452,7 @@ function LiveApp({ onDemo }) {
               aria-expanded={showMoreInsights} aria-controls="home-more-insights"
               onClick={() => setShowMoreInsights(value => !value)}>
               <span aria-hidden="true">✦</span>
-              {showMoreInsights ? "Hide insights" : "Insights & rewards"}
+              {showMoreInsights ? t("Hide insights") : t("Insights & rewards")}
               <span className="home-discover-chevron" aria-hidden="true">{showMoreInsights ? "−" : "+"}</span>
             </button>
             {showMoreInsights && <div id="home-more-insights">

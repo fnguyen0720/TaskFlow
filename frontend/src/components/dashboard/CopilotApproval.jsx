@@ -1,3 +1,4 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import { useRef, useState } from "react";
 import { fetchForSession } from "../../utils/browserSession.js";
 
@@ -5,6 +6,7 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
 const labels = { create: "Create task", priority: "Change priority", reschedule: "Reschedule task" };
 
 export default function CopilotApproval({ action, batch, token, onUnauthorized, onApplied, onDismiss, disabled }) {
+  const { t } = useLanguage();
   const proposals = batch?.changes ?? [action];
   const [edits, setEdits] = useState(() => proposals.map(item => ({
     selected: true, title: item.title ?? "", priority: item.priority ?? "Medium", date: item.dueDate ?? "",
@@ -60,11 +62,11 @@ export default function CopilotApproval({ action, batch, token, onUnauthorized, 
     }
   }
 
-  if (status === "applied") return <p role="status">{batch ? "Selected changes applied." : "Change applied."}</p>;
+  if (status === "applied") return <p role="status">{t(batch ? "Selected changes applied." : "Change applied.")}</p>;
   if (status === "already-applied") return <p role="status">This proposal was already applied.</p>;
   const locked = status !== "review" || disabled;
-  return <form className="copilot-approval" aria-label={batch ? "Review task changes" : "Review: " + labels[action.kind]} onSubmit={apply}>
-    {batch && <strong>Review task changes</strong>}
+  return <form className="copilot-approval" aria-label={batch ? t("Review task changes") : "Review: " + t(labels[action.kind])} onSubmit={apply}>
+    {batch && <strong>{t("Review task changes")}</strong>}
     {proposals.map((item, index) => {
       const edit = edits[index];
       const creating = item.kind === "create";
@@ -73,24 +75,24 @@ export default function CopilotApproval({ action, batch, token, onUnauthorized, 
         {batch ? <label className="copilot-batch-select">
           <input type="checkbox" checked={edit.selected} disabled={locked}
             onChange={event => change(index, { selected: event.target.checked })} />
-          <strong>{labels[item.kind]} · {item.taskTitle}</strong>
-        </label> : <><strong>{labels[item.kind]}</strong>{!creating && <p>{item.taskTitle}</p>}</>}
+          <strong>{t(labels[item.kind])} · {item.taskTitle}</strong>
+        </label> : <><strong>{t(labels[item.kind])}</strong>{!creating && <p>{item.taskTitle}</p>}</>}
         {item.kind === "priority" && <small>Current priority · {item.currentPriority}</small>}
         {rescheduling && <small>Current due date · {item.currentDueDate || "None"}</small>}
         <fieldset disabled={locked || !edit.selected}>
-          {creating && <label>Task title<input value={edit.title} onChange={event => change(index, { title: event.target.value })} maxLength={100} required /></label>}
-          {!rescheduling && <label>Priority<select value={edit.priority} onChange={event => change(index, { priority: event.target.value })}>
-            <option>Low</option><option>Medium</option><option>High</option>
+          {creating && <label>{t("Task title")}<input value={edit.title} onChange={event => change(index, { title: event.target.value })} maxLength={100} required /></label>}
+          {!rescheduling && <label>{t("Priority")}<select value={edit.priority} onChange={event => change(index, { priority: event.target.value })}>
+            <option value="Low">{t("Low")}</option><option value="Medium">{t("Medium")}</option><option value="High">{t("High")}</option>
           </select></label>}
-          {(creating || rescheduling) && <label>Due date<input type="date" value={edit.date}
+          {(creating || rescheduling) && <label>{t("Due date")}<input type="date" value={edit.date}
             onChange={event => change(index, { date: event.target.value })} required={rescheduling} /></label>}
-          {!batch && <button type="submit" disabled={creating && !edit.title.trim()}>Confirm change</button>}
+          {!batch && <button type="submit" disabled={creating && !edit.title.trim()}>{t("Confirm change")}</button>}
         </fieldset>
       </div>;
     })}
-    {batch && <button type="submit" disabled={locked || !selected.length}>Confirm selected changes ({selected.length})</button>}
-    <button type="button" onClick={onDismiss} disabled={status === "saving"}>Dismiss proposal</button>
-    {status === "saving" && <p role="status">Applying changes…</p>}
+    {batch && <button type="submit" disabled={locked || !selected.length}>{t("Confirm selected changes")} ({selected.length})</button>}
+    <button type="button" onClick={onDismiss} disabled={status === "saving"}>{t("Dismiss proposal")}</button>
+    {status === "saving" && <p role="status">{t("Applying changes…")}</p>}
     {error && <p role="alert">{error}</p>}
   </form>;
 }
