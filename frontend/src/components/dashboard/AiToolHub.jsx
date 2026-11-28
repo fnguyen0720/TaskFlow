@@ -1,3 +1,4 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import { useRef, useState } from "react";
 import { findUpcomingDeadlineCluster, formatDateForInput } from "../../utils/taskUtils.js";
 import AiCopilot from "./AiCopilot.jsx";
@@ -37,6 +38,7 @@ export default function AiToolHub({
   token, tasks, projects, onUnauthorized, onOpenTask, onTasksCreated,
   onViewCreatedTasks, aiCooldown, workload, tasksReady
 }) {
+  const { t } = useLanguage();
   const [selected, setSelected] = useState(null);
   const [dismissed, setDismissed] = useState(false);
   const [promptRequest, setPromptRequest] = useState(null);
@@ -49,36 +51,36 @@ export default function AiToolHub({
       <div className="ai-hub-symbol" aria-hidden="true">✦</div>
       <div className="ai-hub-title">
         <h2>TaskFlow AI</h2>
-        <p>What would you like help with?</p>
+        <p>{t("What would you like help with?")}</p>
       </div>
       {selected && <button type="button" className="ai-hub-dismiss"
-        onClick={() => setSelected(null)}>Close</button>}
+        onClick={() => setSelected(null)}>{t("Close")}</button>}
     </header>
-    {nudge && <div className="ai-hub-nudge" role="group" aria-label="Workload suggestion">
+    {nudge && <div className="ai-hub-nudge" role="group" aria-label={t("Workload suggestion")}>
       <strong>{nudge.label}</strong>
       <button type="button" className="ai-hub-nudge-action" onClick={() => {
         setPromptRequest({ text: nudge.prompt });
         setSelected("copilot");
         copilotButton.current?.focus();
-      }}>Draft a plan with Copilot</button>
-      <button type="button" aria-label="Dismiss workload suggestion" className="ai-hub-nudge-dismiss" onClick={() => {
+      }}>{t("Draft a plan with Copilot")}</button>
+      <button type="button" aria-label={t("Dismiss workload suggestion")} className="ai-hub-nudge-dismiss" onClick={() => {
         setDismissed(true);
         copilotButton.current?.focus();
       }}>×</button>
     </div>}
-    <nav className="ai-hub-choices" aria-label="AI tools">
+    <nav className="ai-hub-choices" aria-label={t("AI tools")}>
       {TOOLS.map(tool => <button key={tool.id} type="button"
         ref={tool.id === "copilot" ? copilotButton : undefined} className="ai-hub-choice" aria-pressed={selected === tool.id}
         aria-controls={"ai-hub-panel-" + tool.id}
         onClick={() => setSelected(current => current === tool.id ? null : tool.id)}>
         <span className="ai-hub-choice-symbol" aria-hidden="true">{tool.symbol}</span>
-        <span className="ai-hub-choice-name">{tool.title}</span>
-        <span className="ai-hub-choice-description">{tool.subtitle}</span>
+        <span className="ai-hub-choice-name">{t(tool.title)}</span>
+        <span className="ai-hub-choice-description">{t(tool.subtitle)}</span>
       </button>)}
     </nav>
     {activeTool && selected !== "copilot" && <div className="ai-hub-current-title">
-      <strong>{activeTool.title}</strong>
-      <span>{activeTool.subtitle}</span>
+      <strong>{t(activeTool.title)}</strong>
+      <span>{t(activeTool.subtitle)}</span>
     </div>}
     <div id="ai-hub-panel-copilot" className="ai-hub-panel" hidden={selected !== "copilot"}>
       <AiCopilot token={token} tasks={tasks} active={selected === "copilot"} onUnauthorized={onUnauthorized} aiCooldown={aiCooldown} onApplied={onTasksCreated} promptRequest={promptRequest} />

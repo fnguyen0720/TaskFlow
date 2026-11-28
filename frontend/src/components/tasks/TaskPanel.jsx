@@ -1,3 +1,4 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import { useEffect, useRef, useState } from "react";
 import { formatDateForInput } from "../../utils/taskUtils.js";
 import TaskCreateForm from "./TaskCreateForm.jsx";
@@ -16,6 +17,7 @@ const TASK_VIEWS = [
 ];
 
 export default function TaskPanel({ data, form, filters, editing, actions, planner, createdTaskView }) {
+  const { t } = useLanguage();
   const { view, setView, views, quickCreateSignal } = planner;
   const current = TASK_VIEWS.find(option => option.id === view);
   const tasksInView = views[view];
@@ -36,33 +38,33 @@ export default function TaskPanel({ data, form, filters, editing, actions, plann
     titleRef.current?.focus();
   }
   return (
-    <section className="task-panel" aria-label="Task management">
-      <nav className="planner-nav" aria-label="Task views">
+    <section className="task-panel" aria-label={t("Task management")}>
+      <nav className="planner-nav" aria-label={t("Task views")}>
         {TASK_VIEWS.map(option => (
           <button key={option.id} type="button" aria-pressed={view === option.id}
             onClick={() => setView(option.id)}>
-            <span>{option.label}</span>
+            <span>{t(option.label)}</span>
             {!data.loading && !data.error && views[option.id] && <span className="planner-count">{views[option.id].length}</span>}
           </button>
         ))}
       </nav>
       <div className="panel-heading">
         <div>
-          <h2 id={createdTaskView ? "created-tasks-heading" : undefined} tabIndex={createdTaskView ? -1 : undefined}>{createdTaskView ? "Newly created tasks" : current.label}</h2>
+          <h2 id={createdTaskView ? "created-tasks-heading" : undefined} tabIndex={createdTaskView ? -1 : undefined}>{createdTaskView ? t("Newly created tasks") : t(current.label)}</h2>
           <p className="panel-subtitle">
             {data.error || data.readStatus === "failed"
-              ? "Task count unavailable — please retry the server check."
+              ? t("Task count unavailable — please retry the server check.")
               : data.loading || data.readStatus === "pending"
-                ? "Checking your task list…"
+                ? t("Checking your task list…")
                 : data.readStatus === "confirmed-empty"
-                  ? "Server returned no tasks for this signed-in account."
-                  : createdTaskView ? `${createdTaskView.count} from your AI plan` : current.description ?? `${data.totalCount} ${data.totalCount === 1 ? "task" : "tasks"} in your workspace`}
+                  ? t("Server returned no tasks for this signed-in account.")
+                  : createdTaskView ? `${createdTaskView.count} from your AI plan` : (current.description ? t(current.description) : null) ?? `${data.totalCount} ${data.totalCount === 1 ? "task" : "tasks"} in your workspace`}
           </p>
         </div>
       </div>
       {createdTaskView && <div className="ai-created-task-banner" role="status">
         <span>Showing tasks from your new AI plan</span>
-        <button type="button" onClick={createdTaskView.onShowAll}>Show all tasks</button>
+        <button type="button" onClick={createdTaskView.onShowAll}>{t("Show all tasks")}</button>
       </div>}
       {data.undoableMove && (
         <div className="calendar-move-notice" aria-label="Calendar move">
@@ -90,11 +92,11 @@ export default function TaskPanel({ data, form, filters, editing, actions, plann
       {!createdTaskView && <TaskFilters filters={filters} showStatus={view === "all" || isCalendar} defaultSortLabel={view === "upcoming" ? "Default (due date)" : "Default"} />}
       {isCalendar && !data.loading && !data.error ? (
         <>
-          <div className="calendar-mode-switch" role="group" aria-label="Calendar display">
+          <div className="calendar-mode-switch" role="group" aria-label={t("Calendar display")}>
             <button type="button" aria-pressed={calendarMode === "week"}
-              onClick={() => setCalendarMode("week")}>Week</button>
+              onClick={() => setCalendarMode("week")}>{t("Week")}</button>
             <button type="button" aria-pressed={calendarMode === "month"}
-              onClick={() => setCalendarMode("month")}>Month</button>
+              onClick={() => setCalendarMode("month")}>{t("Month")}</button>
           </div>
           {calendarMode === "week"
             ? <WeeklyCalendar tasks={data.filteredTasks} onOpenTask={actions.openDetails}

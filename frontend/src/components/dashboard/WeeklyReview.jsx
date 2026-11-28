@@ -1,3 +1,4 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import { useEffect, useRef, useState } from "react";
 import { fetchForSession } from "../../utils/browserSession.js";
 import { formatCooldown } from "../../hooks/useAiCooldown.js";
@@ -14,6 +15,7 @@ function validSummary(summary) {
 }
 
 export default function WeeklyReview({ token, onUnauthorized, aiCooldown }) {
+  const { t } = useLanguage();
   const [review, setReview] = useState(null);
   const [consent, setConsent] = useState(false);
   const [focus, setFocus] = useState("");
@@ -60,39 +62,39 @@ export default function WeeklyReview({ token, onUnauthorized, aiCooldown }) {
   return <details className="insights-ai weekly-review" onToggle={event => {
     if (event.currentTarget.open && !review) void load();
   }}>
-    <summary>Weekly review</summary>
+    <summary>{t("Weekly review")}</summary>
     {pending && <p role="status">{summary ? "Updating weekly review…" : "Loading weekly review…"}</p>}
     {error && <p role="alert">{error}</p>}
     {!summary && error && <button type="button" onClick={() => void load()}>Retry weekly review</button>}
     {summary && <>
       <p>{summary.startDate} to {summary.endDate} · UTC</p>
       <dl className="weekly-review-counts">
-        <div><dt>Completions</dt><dd>{summary.completions}</dd></div>
-        <div><dt>Previous 7 days</dt><dd>{summary.previousCompletions}</dd></div>
-        <div><dt>Days with completions</dt><dd>{summary.activeDays}</dd></div>
-        <div><dt>Reopenings</dt><dd>{summary.reopenings}</dd></div>
-        <div><dt>Currently blocked</dt><dd>{summary.blocked}</dd></div>
-        <div><dt>Currently overdue</dt><dd>{summary.overdue}</dd></div>
-        <div><dt>Due in the next 7 days</dt><dd>{summary.dueNextSevenDays}</dd></div>
+        <div><dt>{t("Completions")}</dt><dd>{summary.completions}</dd></div>
+        <div><dt>{t("Previous 7 days")}</dt><dd>{summary.previousCompletions}</dd></div>
+        <div><dt>{t("Days with completions")}</dt><dd>{summary.activeDays}</dd></div>
+        <div><dt>{t("Reopenings")}</dt><dd>{summary.reopenings}</dd></div>
+        <div><dt>{t("Currently blocked")}</dt><dd>{summary.blocked}</dd></div>
+        <div><dt>{t("Currently overdue")}</dt><dd>{summary.overdue}</dd></div>
+        <div><dt>{t("Due in the next 7 days")}</dt><dd>{summary.dueNextSevenDays}</dd></div>
       </dl>
       {summary.recentCompletions.length > 0 && <>
-        <h4>Recently completed tasks</h4>
+        <h4>{t("Recently completed tasks")}</h4>
         <ul>{summary.recentCompletions.map((item, index) => <li key={index}>{item.title}</li>)}</ul>
       </>}
       <small>Counts use recorded events, including today so far.</small>
-      <p><strong>Suggested focus</strong> · {summary.focus}</p>
+      <p><strong>{t("Suggested focus")}</strong> · {t(summary.focus)}</p>
       {review.aiAvailable && <>
         <label className="insights-ai-consent">
           <input type="checkbox" checked={consent} disabled={pending} onChange={event => {
             setConsent(event.target.checked);
             if (!event.target.checked) { setFocus(""); setError(""); }
           }} />
-          <span>Share these aggregate counts with OpenAI for one weekly focus suggestion.</span>
+          <span>{t("Share these aggregate counts with OpenAI for one weekly focus suggestion.")}</span>
         </label>
         <button type="button" disabled={!consent || pending || aiCooldown.remainingSeconds > 0}
-          onClick={() => void load(true)}>Generate AI focus</button>
+          onClick={() => void load(true)}>{t("Generate AI focus")}</button>
         {aiCooldown.remainingSeconds > 0 && <p role="status">AI cooldown · {formatCooldown(aiCooldown.remainingSeconds)}</p>}
-        {focus && <p role="status"><strong>AI suggestion</strong> · {focus}</p>}
+        {focus && <p role="status"><strong>{t("AI suggestion")}</strong> · {focus}</p>}
       </>}
     </>}
   </details>;

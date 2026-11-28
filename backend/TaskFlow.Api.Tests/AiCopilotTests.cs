@@ -460,4 +460,22 @@ public class AiCopilotTests
         Assert.DoesNotContain("PRIVATE_WEEKLY_TITLE", payload);
         Assert.DoesNotContain("weekly-owner@example.test", payload);
     }
+
+    [Fact]
+    public async Task CopilotAcceptsVietnameseLocaleAndRejectsUnknownLocales()
+    {
+        using var handler = new CapturingProvider();
+        await using var factory = new EnabledFactory(handler);
+        await factory.InitializeDatabaseAsync();
+        using var client = factory.CreateClient();
+        await LoginAccount(client, "locale-copilot@example.test");
+        var messages = new[] { new { role = "user", text = "What should I do next?" } };
+        using var invalid = await client.PostAsJsonAsync("/api/ai/copilot", new { consent = true, messages, locale = "invalid" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Empty(handler.Payloads);
+        using var vietnamese = await client.PostAsJsonAsync("/api/ai/copilot", new { consent = true, messages, locale = "vi" });
+        vietnamese.EnsureSuccessStatusCode();
+        using var payload = JsonDocument.Parse(Assert.Single(handler.Payloads));
+        Assert.Contains("Use Vietnamese for the reply", payload.RootElement.GetProperty("instructions").GetString());
+    }
 }

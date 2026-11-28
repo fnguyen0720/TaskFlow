@@ -44,7 +44,7 @@ const dueDayNumber = (value) => {
   return date ? dayNumber(date) : null;
 };
 
-export function formatDueDate(dueDate, now = new Date()) {
+export function formatDueDate(dueDate, now = new Date(), locale) {
   const due = calendarDate(dueDate);
   const today = calendarDate(now);
   if (!due || !today) return "";
@@ -53,7 +53,7 @@ export function formatDueDate(dueDate, now = new Date()) {
   if (difference < 0) return "⚠️ Overdue";
   if (difference === 0) return "📅 Today";
   if (difference === 1) return "📅 Tomorrow";
-  return `📅 ${due.toLocaleDateString()}`;
+  return `📅 ${due.toLocaleDateString(locale)}`;
 }
 
 export function getDueDateClass(dueDate, now = new Date()) {

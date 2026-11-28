@@ -1,8 +1,10 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import { useEffect, useRef, useState } from "react";
 import { formatDueDate, getDueDateClass } from "../../utils/taskUtils.js";
 import TaskEditor from "./TaskEditor.jsx";
 
 export default function TaskItem({ task, editing, loadingTask, actions }) {
+  const { t, language } = useLanguage();
   const checklist = task.checklist ?? [];
   const checkedCount = checklist.filter(item => item.completed).length;
   const editingThis = editing.id === task.id;
@@ -33,7 +35,7 @@ export default function TaskItem({ task, editing, loadingTask, actions }) {
         className="complete-button"
         disabled={busy}
         onClick={() => actions.toggle(task.id)}
-        aria-label={(task.completed ? "Mark incomplete: " : "Mark complete: ") + task.title}
+        aria-label={t(task.completed ? "Mark incomplete: " : "Mark complete: ") + task.title}
       >
         {loadingTask?.id === task.id && loadingTask?.action === "toggle" ? "…" : task.completed ? "✓" : ""}
       </button>
@@ -53,26 +55,26 @@ export default function TaskItem({ task, editing, loadingTask, actions }) {
               {task.title}
             </button>
             {task.recurrenceRule && task.recurrenceRule !== "None" &&
-              <span className="task-schedule-label" title="Repeats after completion">↻ {task.recurrenceRule}</span>}
+              <span className="task-schedule-label" title="Repeats after completion">↻ {t(task.recurrenceRule)}</span>}
             {task.reminderDaysBefore != null &&
-              <span className="task-schedule-label" title="In-app reminder enabled">◷ Reminder</span>}
+              <span className="task-schedule-label" title="In-app reminder enabled">◷ {t("Reminder")}</span>}
             {checklist.length > 0 && <span className="task-checklist-progress">
-              {checkedCount}/{checklist.length} steps
+              {checkedCount}/{checklist.length} {t("steps")}
             </span>}
           </div>
           {!task.completed && task.dueDate && (
             <span className={"task-due-date " + getDueDateClass(task.dueDate)}>
-              {formatDueDate(task.dueDate)}
+              {t(formatDueDate(task.dueDate, new Date(), language === "vi" ? "vi" : undefined))}
             </span>
           )}
-          {celebrating && <span className="task-completion-feedback" role="status">✓ Done!</span>}
-          <span className={"priority priority-" + (task.priority || "medium").toLowerCase()}>{task.priority || "Medium"}</span>
-          <span className="category">{task.category || "General"}</span>
+          {celebrating && <span className="task-completion-feedback" role="status">{t("✓ Done!")}</span>}
+          <span className={"priority priority-" + (task.priority || "medium").toLowerCase()}>{t(task.priority || "Medium")}</span>
+          <span className="category">{t(task.category || "General")}</span>
           {!task.completed && <button type="button" className="task-focus-button"
-            aria-label={"Focus on " + task.title} disabled={busy}
-            onClick={() => actions.focus(task.id)}>Focus</button>}
-          <button type="button" className="edit-button" aria-label={"Edit " + task.title} disabled={busy} onClick={() => actions.startEditing(task)}>Edit</button>
-          <button type="button" className="delete-button" aria-label={"Delete " + task.title} disabled={busy} onClick={() => actions.delete(task.id)}>Delete</button>
+            aria-label={t("Focus on ") + task.title} disabled={busy}
+            onClick={() => actions.focus(task.id)}>{t("Focus")}</button>}
+          <button type="button" className="edit-button" aria-label={t("Edit ") + task.title} disabled={busy} onClick={() => actions.startEditing(task)}>{t("Edit")}</button>
+          <button type="button" className="delete-button" aria-label={t("Delete ") + task.title} disabled={busy} onClick={() => actions.delete(task.id)}>{t("Delete")}</button>
         </>
       )}
     </div>

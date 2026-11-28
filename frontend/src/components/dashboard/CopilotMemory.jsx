@@ -1,3 +1,4 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import { useEffect, useRef, useState } from "react";
 import { fetchForSession } from "../../utils/browserSession.js";
 
@@ -11,6 +12,7 @@ const fields = [
 ];
 
 export default function CopilotMemory({ token, onUnauthorized }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [memory, setMemory] = useState(null);
@@ -66,23 +68,23 @@ export default function CopilotMemory({ token, onUnauthorized }) {
     setOpen(expanded);
     if (expanded && !loaded) void update("GET");
   }}>
-    <summary>Copilot memory</summary>
+    <summary>{t("Copilot memory")}</summary>
     {open && <>
       <p>Save preferences for future chats. Copilot sends them to OpenAI only when you consent and send a message.</p>
       {loaded ? <form className="copilot-approval" aria-label="Copilot memory preferences"
         onSubmit={event => { event.preventDefault(); void update("PUT"); }}>
         <fieldset disabled={status === "Working…"}>
-          {fields.map(([key, label, options]) => <label key={key}>{label}
+          {fields.map(([key, label, options]) => <label key={key}>{t(label)}
             <select value={draft[key]} onChange={event => setDraft({ ...draft, [key]: event.target.value })}>
-              <option value="">No preference</option>
-              {options.map(([value, caption]) => <option key={value} value={value}>{caption}</option>)}
+              <option value="">{t("No preference")}</option>
+              {options.map(([value, caption]) => <option key={value} value={value}>{t(caption)}</option>)}
             </select>
           </label>)}
-          <button type="submit" disabled={!Object.values(draft).some(Boolean)}>Save preferences</button>
-          {memory && <button type="button" onClick={() => void update("DELETE")}>Clear memory</button>}
+          <button type="submit" disabled={!Object.values(draft).some(Boolean)}>{t("Save preferences")}</button>
+          {memory && <button type="button" onClick={() => void update("DELETE")}>{t("Clear memory")}</button>}
         </fieldset>
-      </form> : error && <button type="button" onClick={() => void update("GET")}>Retry</button>}
-      {status && <p role="status">{status}</p>}
+      </form> : error && <button type="button" onClick={() => void update("GET")}>{t("Retry")}</button>}
+      {status && <p role="status">{t(status)}</p>}
       {error && <p role="alert">{error}</p>}
     </>}
   </details>;

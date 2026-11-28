@@ -1,3 +1,4 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import { TASK_CATEGORIES } from "./taskOptions.js";
 
 const STATUS_OPTIONS = [
@@ -7,10 +8,11 @@ const STATUS_OPTIONS = [
 ];
 
 export default function TaskFilters({ filters, showStatus, defaultSortLabel }) {
+  const { t } = useLanguage();
   const { status, setStatus, search, setSearch, category, setCategory, sort, setSort } = filters;
   return (
     <div className="filters">
-      {showStatus && <div className="status-filters" role="group" aria-label="Task status">
+      {showStatus && <div className="status-filters" role="group" aria-label={t("Task status")}>
         {STATUS_OPTIONS.map(option => (
           <button
             key={option.value}
@@ -19,7 +21,7 @@ export default function TaskFilters({ filters, showStatus, defaultSortLabel }) {
             aria-pressed={status === option.value}
             onClick={() => setStatus(option.value)}
           >
-            {option.label}
+            {t(option.label)}
           </button>
         ))}
       </div>}
@@ -27,21 +29,21 @@ export default function TaskFilters({ filters, showStatus, defaultSortLabel }) {
         <input
           className="search-input"
           type="search"
-          placeholder="Search tasks…"
+          placeholder={t("Search tasks…")}
           value={search}
           onChange={event => setSearch(event.target.value)}
-          aria-label="Search tasks"
+          aria-label={t("Search tasks")}
         />
-        <select className="filter-select" value={category} onChange={event => setCategory(event.target.value)} aria-label="Filter category">
-          <option value="all">All categories</option>
-          {TASK_CATEGORIES.map(value => <option key={value} value={value}>{value}</option>)}
+        <select className="filter-select" value={category} onChange={event => setCategory(event.target.value)} aria-label={t("Filter category")}>
+          <option value="all">{t("All categories")}</option>
+          {TASK_CATEGORIES.map(value => <option key={value} value={value}>{t(value)}</option>)}
         </select>
-        <select className="filter-select" value={sort} onChange={event => setSort(event.target.value)} aria-label="Sort tasks">
-          <option value="default">{defaultSortLabel}</option>
-          <option value="priority">Priority</option>
-          <option value="dueDate">Due date</option>
-          <option value="newest">Newest</option>
-          <option value="oldest">Oldest</option>
+        <select className="filter-select" value={sort} onChange={event => setSort(event.target.value)} aria-label={t("Sort tasks")}>
+          <option value="default">{t(defaultSortLabel)}</option>
+          <option value="priority">{t("Priority")}</option>
+          <option value="dueDate">{t("Due date")}</option>
+          <option value="newest">{t("Newest")}</option>
+          <option value="oldest">{t("Oldest")}</option>
         </select>
       </div>
     </div>

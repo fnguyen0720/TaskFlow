@@ -1,3 +1,4 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import CopilotMemory from "./CopilotMemory.jsx";
 import CopilotApproval from "./CopilotApproval.jsx";
 import { fetchForSession } from "../../utils/browserSession.js";
@@ -44,15 +45,17 @@ const workspaceCounts = [
 ];
 
 function WorkspaceSnapshot({ workspace }) {
+  const { t } = useLanguage();
   return <details className="copilot-privacy copilot-workspace">
-    <summary>Workspace snapshot · UTC</summary>
-    <ul>{workspaceCounts.map(([key, label]) => <li key={key}><strong>{workspace[key]}</strong> {label}</li>)}</ul>
+    <summary>{t("Workspace snapshot · UTC")}</summary>
+    <ul>{workspaceCounts.map(([key, label]) => <li key={key}><strong>{workspace[key]}</strong> {t(label)}</li>)}</ul>
   </details>;
 }
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
 
 export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCooldown, onApplied, promptRequest }) {
+  const { t, language } = useLanguage();
   const [availability, setAvailability] = useState("idle");
   const [consent, setConsent] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -110,7 +113,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
     try {
       const response = await fetchForSession(API + "/api/ai/copilot", {
         method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({ consent: true, messages: outgoing }), signal: controller.signal
+        body: JSON.stringify({ consent: true, messages: outgoing, ...(language === "vi" && { locale: language }) }), signal: controller.signal
       });
       if (controller.signal.aborted) return;
       if (response.status === 401) { unauthorized.current?.(token); return; }
@@ -143,37 +146,37 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
     setBusy(false); setPending(""); setMessages([]); setWorkspace(null); setBatch(null); setAction(null); setDraft(""); setError(""); setConsent(false);
   }
   if (!active) return null;
-  return <section className="copilot" aria-label="AI Productivity Copilot">
-    <header className="copilot-header"><div><h3><span aria-hidden="true">✦ </span>TaskFlow Copilot</h3><p>Plan and review task changes</p></div>
-      <button type="button" onClick={clear}>Clear chat</button></header>
-    {availability === "loading" && <p role="status">Checking AI availability…</p>}
-    {availability === "disabled" && <p role="status">Copilot is not configured.</p>}
-    {availability === "error" && <p role="alert">Copilot unavailable. Reopen to retry.</p>}
+  return <section className="copilot" aria-label={t("AI Productivity Copilot")}>
+    <header className="copilot-header"><div><h3><span aria-hidden="true">✦ </span>TaskFlow Copilot</h3><p>{t("Plan and review task changes")}</p></div>
+      <button type="button" onClick={clear}>{t("Clear chat")}</button></header>
+    {availability === "loading" && <p role="status">{t("Checking AI availability…")}</p>}
+    {availability === "disabled" && <p role="status">{t("Copilot is not configured.")}</p>}
+    {availability === "error" && <p role="alert">{t("Copilot unavailable. Reopen to retry.")}</p>}
     {availability === "ready" && <>
       <label className="copilot-consent"><input type="checkbox" checked={consent} onChange={e => e.target.checked ? setConsent(true) : clear()} />
-        <span>I agree to send my chat, workspace counts, any saved Copilot preferences, and up to 15 unfinished task titles, priorities and due dates to OpenAI.</span></label>
+        <span>{t("I agree to send my chat, workspace counts, any saved Copilot preferences, and up to 15 unfinished task titles, priorities and due dates to OpenAI.")}</span></label>
       <details className="copilot-privacy"><summary>Privacy &amp; context</summary><p>Workspace counts cover all unfinished tasks. Task notes and account details are excluded from automatic context. Up to four recent exchanges are sent with each question. Clear chat revokes consent for this visit. Manage saved preferences under Copilot memory.</p></details>
       <CopilotMemory token={token} onUnauthorized={onUnauthorized} />
-      <div className="copilot-prompts" aria-label="Suggested questions">{prompts.map(prompt => <button key={prompt} type="button" disabled={busy} onClick={() => { setDraft(prompt); composer.current?.focus(); }}>{prompt}</button>)}</div>
-      <div ref={transcript} className="copilot-transcript" role="log" aria-label="Copilot conversation" aria-live="polite" tabIndex={0}>
-        {messages.length === 0 && !pending && <p className="copilot-empty">What would you like to accomplish today?</p>}
+      <div className="copilot-prompts" aria-label={t("Suggested questions")}>{prompts.map(prompt => <button key={prompt} type="button" disabled={busy} onClick={() => { setDraft(t(prompt)); composer.current?.focus(); }}>{t(prompt)}</button>)}</div>
+      <div ref={transcript} className="copilot-transcript" role="log" aria-label={t("Copilot conversation")} aria-live="polite" tabIndex={0}>
+        {messages.length === 0 && !pending && <p className="copilot-empty">{t("What would you like to accomplish today?")}</p>}
         {messages.map((message, index) => <div key={index} className={"copilot-turn " + message.role}>
-          <strong>{message.role === "user" ? "You" : "✦ Copilot"}</strong>
+          <strong>{message.role === "user" ? t("You") : "✦ Copilot"}</strong>
           {message.role === "assistant" ? <CopilotMarkdown text={message.text} /> : <p>{message.text}</p>}
         </div>)}
-        {pending && <div className="copilot-turn user"><strong>You</strong><p>{pending}</p></div>}
+        {pending && <div className="copilot-turn user"><strong>{t("You")}</strong><p>{pending}</p></div>}
         {busy && <p role="status">✦ Thinking…</p>}
       </div>
       {consent && workspace && <WorkspaceSnapshot workspace={workspace} />}
       {consent && (batch || action) && <CopilotApproval key={batch?.token ?? action.token} action={action} batch={batch} token={token}
         onUnauthorized={onUnauthorized} onApplied={onApplied} onDismiss={() => { setBatch(null); setAction(null); }} disabled={busy} />}
       <form onSubmit={send} className="copilot-form">
-        <label className="copilot-sr-only" htmlFor="copilot-question">Ask a question</label>
+        <label className="copilot-sr-only" htmlFor="copilot-question">{t("Ask a question")}</label>
         <textarea ref={composer} id="copilot-question" value={draft} onChange={e => setDraft(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
             e.preventDefault(); if (allowed && draft.trim()) void send(e);
-          } }} maxLength={600} disabled={busy} rows={2} placeholder="Message Copilot…" />
-        <button className="copilot-send" type="submit" aria-label="Send question" title="Send question" disabled={!allowed || !draft.trim()}><span aria-hidden="true">↑</span></button>
+          } }} maxLength={600} disabled={busy} rows={2} placeholder={t("Message Copilot…")} />
+        <button className="copilot-send" type="submit" aria-label={t("Send question")} title={t("Send question")} disabled={!allowed || !draft.trim()}><span aria-hidden="true">↑</span></button>
       </form>
       <small className="copilot-keyboard">Enter to send · Shift+Enter for a new line</small>
       {aiCooldown.remainingSeconds > 0 && <p role="status">AI cooldown: {formatCooldown(aiCooldown.remainingSeconds)}</p>}
