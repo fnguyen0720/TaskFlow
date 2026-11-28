@@ -35,3 +35,34 @@ test("Vietnamese sign-in and workspace persist without replacing task names or d
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Ngôn ngữ" })).toHaveValue("vi");
 });
+
+test("Vietnamese covers dashboard progress, notifications, and workload suggestions", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-28T12:00:00Z"));
+  await installMockApi(page, {
+    initialTasks: [
+      { ...fixtureTask(10, "Learn AWS", "2026-11-27"), priority: "High" },
+      fixtureTask(11, "Review notes", "2026-11-28"),
+    ],
+    aiPlannerEnabled: true,
+  });
+  await page.addInitScript(() => localStorage.setItem("taskflow_language", "vi"));
+  await page.goto("/");
+  await page.getByPlaceholder("Địa chỉ email").fill("tester@example.com");
+  await page.getByPlaceholder("Mật khẩu").fill("ValidPassword123!");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  const momentum = page.getByRole("region", { name: "Đà tiến bộ" });
+  await expect(momentum.getByText("Hoạt động trong tuần")).toBeVisible();
+  await expect(momentum.getByRole("img")).toHaveAccessibleName(/lượt hoàn thành/);
+  const upNext = page.getByRole("region", { name: "Ưu tiên hôm nay" });
+  await expect(upNext.getByText("Learn AWS")).toBeVisible();
+  await expect(upNext.getByText("Cao", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Thông báo, / }).click();
+  const notifications = page.getByRole("region", { name: "Trung tâm thông báo" });
+  await notifications.getByRole("button", { name: "Tùy chọn" }).click();
+  await expect(notifications.getByText("Công việc quá hạn", { exact: true })).toBeVisible();
+  await notifications.getByRole("button", { name: "Đóng trung tâm thông báo" }).click();
+  const suggestion = page.getByRole("group", { name: "Gợi ý về khối lượng công việc" });
+  await expect(suggestion).toContainText("1 công việc quá hạn");
+  await suggestion.getByRole("button", { name: "Soạn kế hoạch với Copilot" }).click();
+  await expect(page.getByRole("textbox", { name: "Đặt câu hỏi" })).toHaveValue(/Giúp tôi sắp xếp/);
+});

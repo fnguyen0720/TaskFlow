@@ -1,3 +1,4 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import { useEffect, useState } from "react";
 
 const OPTIONS = [
@@ -7,32 +8,33 @@ const OPTIONS = [
 ];
 
 export default function NotificationSettings({ settings }) {
+  const { t } = useLanguage();
   const { preferences, loading, saving, error, saved, save } = settings;
   const [draft, setDraft] = useState(preferences);
   useEffect(() => { setDraft(preferences); }, [preferences]);
   const changed = OPTIONS.some(option => draft[option.key] !== preferences[option.key]);
 
   return (
-    <section className="notification-settings" aria-label="Notification preferences">
+    <section className="notification-settings" aria-label={t("Notification preferences")}>
       <div className="notification-settings-title">
-        <strong>Notification preferences</strong>
-        <p>Choose which alerts appear in TaskFlow.</p>
+        <strong>{t("Notification preferences")}</strong>
+        <p>{t("Choose which alerts appear in TaskFlow.")}</p>
       </div>
       {OPTIONS.map(option => (
         <label className="notification-settings-option" key={option.key}>
-          <span><strong>{option.label}</strong><small>{option.description}</small></span>
+          <span><strong>{t(option.label)}</strong><small>{t(option.description)}</small></span>
           <input type="checkbox" checked={Boolean(draft[option.key])}
             disabled={loading || saving}
             onChange={event => setDraft(current => ({ ...current, [option.key]: event.target.checked }))} />
         </label>
       ))}
-      <p className="notification-settings-note">Email reminders are not enabled yet. No messages will be sent.</p>
-      {error && <p className="notification-settings-error" role="alert">{error}</p>}
-      {saved && !changed && <p className="notification-settings-saved" role="status">Preferences saved.</p>}
+      <p className="notification-settings-note">{t("Email reminders are not enabled yet. No messages will be sent.")}</p>
+      {error && <p className="notification-settings-error" role="alert">{t(error)}</p>}
+      {saved && !changed && <p className="notification-settings-saved" role="status">{t("Preferences saved.")}</p>}
       <button type="button" className="notification-settings-save"
         disabled={!changed || loading || saving}
         onClick={() => { void save(draft); }}>
-        {saving ? "Saving…" : "Save preferences"}
+        {t(saving ? "Saving…" : "Save preferences")}
       </button>
     </section>
   );

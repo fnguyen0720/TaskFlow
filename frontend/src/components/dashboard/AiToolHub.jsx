@@ -13,21 +13,21 @@ const TOOLS = [
   { id: "schedule", symbol: "▦", title: "Smart schedule", subtitle: "Preview your week" }
 ];
 
-function workloadSuggestion({ overdueCount, dueTodayCount }, tasks) {
+function workloadSuggestion({ overdueCount, dueTodayCount }, tasks, language) {
   if (overdueCount > 0) return {
-    label: overdueCount === 1 ? "1 overdue task" : `${overdueCount} overdue tasks`,
-    prompt: "Help me triage my overdue tasks. What should I tackle first?",
+    label: language === "vi" ? `${overdueCount} công việc quá hạn` : overdueCount === 1 ? "1 overdue task" : `${overdueCount} overdue tasks`,
+    prompt: language === "vi" ? "Giúp tôi sắp xếp các công việc quá hạn. Tôi nên làm việc nào trước?" : "Help me triage my overdue tasks. What should I tackle first?",
   };
   if (dueTodayCount >= 3) return {
-    label: `${dueTodayCount} tasks due today`,
-    prompt: "Help me prioritize the tasks due today. What should I tackle first?",
+    label: language === "vi" ? `${dueTodayCount} công việc đến hạn hôm nay` : `${dueTodayCount} tasks due today`,
+    prompt: language === "vi" ? "Giúp tôi ưu tiên các việc đến hạn hôm nay. Tôi nên làm việc nào trước?" : "Help me prioritize the tasks due today. What should I tackle first?",
   };
   const cluster = findUpcomingDeadlineCluster(tasks);
   if (!cluster) return null;
-  const day = cluster.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const day = cluster.date.toLocaleDateString(language === "vi" ? "vi" : undefined, { weekday: "short", month: "short", day: "numeric" });
   return {
-    label: `${cluster.count} tasks due ${day}`,
-    prompt: `Help me plan ahead for the tasks due on ${formatDateForInput(cluster.date)}. What can I start earlier?`,
+    label: language === "vi" ? `${cluster.count} công việc đến hạn ${day}` : `${cluster.count} tasks due ${day}`,
+    prompt: language === "vi" ? `Giúp tôi chuẩn bị cho các việc đến hạn ngày ${formatDateForInput(cluster.date)}. Việc nào có thể bắt đầu sớm?` : `Help me plan ahead for the tasks due on ${formatDateForInput(cluster.date)}. What can I start earlier?`,
   };
 }
 
@@ -38,12 +38,12 @@ export default function AiToolHub({
   token, tasks, projects, onUnauthorized, onOpenTask, onTasksCreated,
   onViewCreatedTasks, aiCooldown, workload, tasksReady
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [selected, setSelected] = useState(null);
   const [dismissed, setDismissed] = useState(false);
   const [promptRequest, setPromptRequest] = useState(null);
   const copilotButton = useRef(null);
-  const nudge = !selected && !dismissed && workload ? workloadSuggestion(workload, tasks) : null;
+  const nudge = !selected && !dismissed && workload ? workloadSuggestion(workload, tasks, language) : null;
   const activeTool = TOOLS.find(tool => tool.id === selected);
 
   return <section className="ai-tool-hub" aria-label="TaskFlow AI">
