@@ -1,16 +1,18 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import { getDailyFocus } from "../../utils/notificationCenter.js";
 
 export default function DailyFocus({ tasks, onOpenTask, onView }) {
+  const { t } = useLanguage();
   const focus = getDailyFocus(tasks);
   return (
-    <section className="daily-focus" aria-label="Daily focus">
+    <section className="daily-focus" aria-label={t("Daily focus")}>
       <div className="daily-focus-heading">
-        <div><h2>Up next</h2></div>
-        <button type="button" onClick={() => onView("today")}>View today</button>
+        <div><h2>{t("Up next")}</h2></div>
+        <button type="button" onClick={() => onView("today")}>{t("View today")}</button>
       </div>
       <div className="daily-focus-stats">
-        <span><strong>{focus.overdue}</strong> overdue</span>
-        <span><strong>{focus.dueToday}</strong> due today</span>
+        <span><strong>{focus.overdue}</strong> {t("overdue")}</span>
+        <span><strong>{focus.dueToday}</strong> {t("due today")}</span>
       </div>
       {focus.priorityTasks.length > 0 ?
         <ul className="daily-focus-list">
@@ -20,12 +22,12 @@ export default function DailyFocus({ tasks, onOpenTask, onView }) {
                 <span className="daily-focus-title">{task.title}</span>
                 <span className="daily-focus-date">{task.dueDate?.slice(0, 10)}</span>
                 <span className={`daily-focus-priority priority-${(task.priority || "medium").toLowerCase()}`}>
-                  {task.priority || "Medium"}</span>
+                  {t(task.priority || "Medium")}</span>
               </button>
             </li>
           ))}
         </ul> :
-        <p className="daily-focus-empty">All clear for now.</p>}
+        <p className="daily-focus-empty">{t("All clear for now.")}</p>}
     </section>
   );
 }
