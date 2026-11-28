@@ -94,3 +94,41 @@ test("Copilot applies an edited proposal only after confirmation and safely retr
   expect(approvals).toEqual(Array(2).fill({ confirm: true, token: "proposal",
     title: "Edited task", priority: "High", dueDate: "2026-12-12" }));
 });
+
+test("Copilot memory saves explicit preferences, reloads, and clears", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await installMockApi(page, { aiPlannerEnabled: true });
+  let memory = null;
+  const calls = [];
+  await page.route("**/api/ai/copilot/memory", async route => {
+    const method = route.request().method();
+    calls.push(method);
+    if (method === "PUT") memory = route.request().postDataJSON();
+    if (method === "DELETE") { memory = null; return route.fulfill({ status: 204 }); }
+    return route.fulfill({ json: { memory } });
+  });
+  async function openMemory() {
+    await page.getByRole("button", { name: /Ask Copilot/ }).click();
+    expect(calls.at(-1)).not.toBe("GET");
+    await page.getByText("Copilot memory", { exact: true }).click();
+    return page.getByRole("form", { name: "Copilot memory preferences" });
+  }
+  await signIn(page);
+  let form = await openMemory();
+  await form.getByLabel("Reply style").selectOption("brief");
+  await form.getByLabel("Focus block").selectOption("25");
+  expect(calls).toEqual(["GET"]);
+  await form.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
+  expect(memory).toEqual({ replyStyle: "brief", planningPreference: null, focusMinutes: 25 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.reload();
+  form = await openMemory();
+  await expect(form.getByLabel("Reply style")).toHaveValue("brief");
+  await expect(form.getByLabel("Focus block")).toHaveValue("25");
+  await form.getByRole("button", { name: "Clear memory" }).click();
+  await expect(page.getByText("Memory cleared.")).toBeVisible();
+  await expect(form.getByLabel("Reply style")).toHaveValue("");
+  await expect(form.getByRole("button", { name: "Save preferences" })).toBeDisabled();
+  expect(calls).toEqual(["GET", "PUT", "GET", "DELETE"]);
+});

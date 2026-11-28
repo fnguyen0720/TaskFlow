@@ -1,3 +1,4 @@
+import CopilotMemory from "./CopilotMemory.jsx";
 import CopilotApproval from "./CopilotApproval.jsx";
 import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useRef, useState } from "react";
@@ -136,8 +137,9 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
     {availability === "error" && <p role="alert">Copilot unavailable. Reopen to retry.</p>}
     {availability === "ready" && <>
       <label className="copilot-consent"><input type="checkbox" checked={consent} onChange={e => e.target.checked ? setConsent(true) : clear()} />
-        <span>I agree to send my chat, workspace counts, and up to 15 unfinished task titles, priorities and due dates to OpenAI.</span></label>
-      <details className="copilot-privacy"><summary>Privacy &amp; context</summary><p>Workspace counts cover all unfinished tasks. Task notes and account details are excluded from automatic context. Up to four recent exchanges are sent with each question. Clear chat revokes consent for this visit.</p></details>
+        <span>I agree to send my chat, workspace counts, any saved Copilot preferences, and up to 15 unfinished task titles, priorities and due dates to OpenAI.</span></label>
+      <details className="copilot-privacy"><summary>Privacy &amp; context</summary><p>Workspace counts cover all unfinished tasks. Task notes and account details are excluded from automatic context. Up to four recent exchanges are sent with each question. Clear chat revokes consent for this visit. Manage saved preferences under Copilot memory.</p></details>
+      <CopilotMemory token={token} onUnauthorized={onUnauthorized} />
       <div className="copilot-prompts" aria-label="Suggested questions">{prompts.map(prompt => <button key={prompt} type="button" disabled={busy} onClick={() => { setDraft(prompt); composer.current?.focus(); }}>{prompt}</button>)}</div>
       <div ref={transcript} className="copilot-transcript" role="log" aria-label="Copilot conversation" aria-live="polite" tabIndex={0}>
         {messages.length === 0 && !pending && <p className="copilot-empty">What would you like to accomplish today?</p>}

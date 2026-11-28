@@ -202,6 +202,60 @@ public class AiCopilotTests
     }
 
     [Fact]
+    public async Task MemoryRequiresAuthenticationAndOnlySavedOwnerPreferencesReachTheProvider()
+    {
+        using var provider = new CapturingProvider();
+        await using var factory = new EnabledFactory(provider);
+        await factory.InitializeDatabaseAsync();
+        using var owner = factory.CreateClient();
+        using var outsider = factory.CreateClient();
+        const string endpoint = "/api/ai/copilot/memory";
+        using (var anonymous = await owner.GetAsync(endpoint))
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        await LoginAccount(owner, "memory-owner@example.test");
+        await LoginAccount(outsider, "memory-other@example.test");
+
+        async Task<JsonElement> Read(HttpClient account)
+        {
+            using var response = await account.GetAsync(endpoint);
+            response.EnsureSuccessStatusCode();
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("memory");
+        }
+
+        var preferences = new { replyStyle = "brief", planningPreference = "deadlines", focusMinutes = 25 };
+        Assert.Equal(JsonValueKind.Null, (await Read(owner)).ValueKind);
+        using (var invalid = await owner.PutAsJsonAsync(endpoint, preferences with { focusMinutes = 900 }))
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using (var saved = await owner.PutAsJsonAsync(endpoint, preferences)) saved.EnsureSuccessStatusCode();
+        Assert.Equal("brief", (await Read(owner)).GetProperty("replyStyle").GetString());
+        Assert.Equal(JsonValueKind.Null, (await Read(outsider)).ValueKind);
+
+        var messages = new[] { new { role = "user", text = "Help plan my day." } };
+        using (var denied = await owner.PostAsJsonAsync("/api/ai/copilot", new { consent = false, messages }))
+            Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
+        Assert.Empty(provider.Payloads);
+
+        async Task<JsonElement> Ask(HttpClient account)
+        {
+            using var response = await account.PostAsJsonAsync("/api/ai/copilot", new { consent = true, messages });
+            response.EnsureSuccessStatusCode();
+            using var outer = JsonDocument.Parse(provider.Payloads[^1]);
+            using var payload = JsonDocument.Parse(outer.RootElement.GetProperty("input").GetString()!);
+            return payload.RootElement.Clone();
+        }
+        Assert.Equal("deadlines", (await Ask(owner)).GetProperty("memory").GetProperty("planningPreference").GetString());
+        Assert.Equal(JsonValueKind.Null, (await Ask(outsider)).GetProperty("memory").ValueKind);
+        using (var edited = await owner.PutAsJsonAsync(endpoint, preferences with { replyStyle = "step-by-step" }))
+            edited.EnsureSuccessStatusCode();
+        Assert.Equal("step-by-step", (await Read(owner)).GetProperty("replyStyle").GetString());
+        using (var deleted = await owner.DeleteAsync(endpoint))
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await Read(owner)).ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await Ask(owner)).GetProperty("memory").ValueKind);
+    }
+
+    [Fact]
     public async Task ApprovedActionsAreOwnerScopedEditableAndAppliedOnlyOnce()
     {
         using var handler = new CapturingProvider();
