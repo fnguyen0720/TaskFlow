@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
@@ -28,6 +31,53 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
         response.EnsureSuccessStatusCode();
         var tasks = await JsonAsync(response);
         return tasks.EnumerateArray().Single(task => task.GetProperty("id").GetInt32() == id);
+    }
+
+    [Fact]
+    public async Task ConcurrentCopilotApprovalsCreateExactlyOneTask()
+    {
+        using var owner = await _factory.AuthenticatedClientAsync();
+        using var copilot = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["AiCoach:Enabled"] = "true", ["OPENAI_API_KEY"] = "integration-test" }));
+            builder.ConfigureTestServices(services => services.AddHttpClient("ai-coach")
+                .ConfigurePrimaryHttpMessageHandler(() => new CopilotProvider()));
+        });
+        using var client = copilot.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        client.DefaultRequestHeaders.Authorization = owner.DefaultRequestHeaders.Authorization;
+        using var generated = await client.PostAsJsonAsync("/api/ai/copilot",
+            new { consent = true, messages = new[] { new { role = "user", text = "Create a task." } } });
+        generated.EnsureSuccessStatusCode();
+        var token = (await JsonAsync(generated)).GetProperty("action").GetProperty("token").GetString();
+        var approval = new { confirm = true, token, title = "One approved task", priority = "High" };
+        const string endpoint = "/api/ai/copilot/actions/apply";
+        var requests = new[] { client.PostAsJsonAsync(endpoint, approval), client.PostAsJsonAsync(endpoint, approval) };
+        await Task.WhenAll(requests);
+        var results = new List<bool>();
+        foreach (var request in requests)
+        {
+            using var result = await request;
+            result.EnsureSuccessStatusCode();
+            results.Add((await JsonAsync(result)).GetProperty("alreadyApplied").GetBoolean());
+        }
+        Assert.Equal(new[] { false, true }, results.Order());
+        using var response = await client.GetAsync("/api/tasks");
+        response.EnsureSuccessStatusCode();
+        Assert.Single((await JsonAsync(response)).EnumerateArray());
+    }
+
+    private sealed class CopilotProvider : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var output = JsonSerializer.Serialize(new
+            {
+                reply = "Review this task.", action = new { kind = "create", title = "Draft", priority = "High" }
+            });
+            var body = new { output = new[] { new { content = new[] { new { type = "output_text", text = output } } } } };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body) });
+        }
     }
 
     [Fact]

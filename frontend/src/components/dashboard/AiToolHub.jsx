@@ -46,7 +46,7 @@ export default function AiToolHub({
       <span>{activeTool.subtitle}</span>
     </div>}
     <div id="ai-hub-panel-copilot" className="ai-hub-panel" hidden={selected !== "copilot"}>
-      <AiCopilot token={token} tasks={tasks} active={selected === "copilot"} onUnauthorized={onUnauthorized} aiCooldown={aiCooldown} />
+      <AiCopilot token={token} tasks={tasks} active={selected === "copilot"} onUnauthorized={onUnauthorized} aiCooldown={aiCooldown} onApplied={onTasksCreated} />
     </div>
     <div id="ai-hub-panel-breakdown" className="ai-hub-panel" hidden={selected !== "breakdown"}>
       <AiTaskPlanner token={token} projects={projects} onUnauthorized={onUnauthorized}

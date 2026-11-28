@@ -2274,3 +2274,46 @@ html, body, #root {
   height: 16px;
   accent-color: #7969ed;
 }
+
+.copilot-approval {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #575087;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.copilot-approval fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.copilot-approval label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.copilot-approval :is(input, select, button) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #575087;
+  border-radius: 6px;
+  background: #1c1b2c;
+  color: #efeff7;
+}
+
+.copilot-approval button[type=submit] {
+  background: #6554c9;
+}
+
+.copilot-approval button:disabled {
+  opacity: .6;
+}

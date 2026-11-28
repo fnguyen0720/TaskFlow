@@ -1,3 +1,4 @@
+import CopilotApproval from "./CopilotApproval.jsx";
 import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useRef, useState } from "react";
 import { formatCooldown } from "../../hooks/useAiCooldown.js";
@@ -37,10 +38,11 @@ function CopilotMarkdown({ text }) {
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
 
-export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCooldown }) {
+export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCooldown, onApplied }) {
   const [availability, setAvailability] = useState("idle");
   const [consent, setConsent] = useState(false);
   const [messages, setMessages] = useState([]);
+  const [action, setAction] = useState(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -94,6 +96,9 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
       if (controller.signal.aborted) return;
       if (typeof data.reply !== "string" || !data.reply.trim() || data.reply.length > 1600) throw new Error("Invalid Copilot reply. Please try again.");
       setMessages(previous => [...previous, { role: "user", text }, { role: "assistant", text: data.reply }].slice(-40));
+      const proposal = data.action;
+      setAction(proposal && typeof proposal.token === "string" &&
+        ["create", "priority", "reschedule"].includes(proposal.kind) ? proposal : null);
       setDraft("");
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure.message || "Copilot unavailable.");
@@ -103,11 +108,11 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
   }
   function clear() {
     request.current?.abort(); request.current = null;
-    setBusy(false); setPending(""); setMessages([]); setDraft(""); setError(""); setConsent(false);
+    setBusy(false); setPending(""); setMessages([]); setAction(null); setDraft(""); setError(""); setConsent(false);
   }
   if (!active) return null;
   return <section className="copilot" aria-label="AI Productivity Copilot">
-    <header className="copilot-header"><div><h3><span aria-hidden="true">✦ </span>TaskFlow Copilot</h3><p>Read-only · Your productivity assistant</p></div>
+    <header className="copilot-header"><div><h3><span aria-hidden="true">✦ </span>TaskFlow Copilot</h3><p>Plan and review task changes</p></div>
       <button type="button" onClick={clear}>Clear chat</button></header>
     {availability === "loading" && <p role="status">Checking AI availability…</p>}
     {availability === "disabled" && <p role="status">Copilot is not configured.</p>}
@@ -126,6 +131,8 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
         {pending && <div className="copilot-turn user"><strong>You</strong><p>{pending}</p></div>}
         {busy && <p role="status">✦ Thinking…</p>}
       </div>
+      {consent && action && <CopilotApproval key={action.token} action={action} token={token}
+        onUnauthorized={onUnauthorized} onApplied={onApplied} onDismiss={() => setAction(null)} disabled={busy} />}
       <form onSubmit={send} className="copilot-form">
         <label className="copilot-sr-only" htmlFor="copilot-question">Ask a question</label>
         <textarea ref={composer} id="copilot-question" value={draft} onChange={e => setDraft(e.target.value)}
@@ -137,7 +144,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
       <small className="copilot-keyboard">Enter to send · Shift+Enter for a new line</small>
       {aiCooldown.remainingSeconds > 0 && <p role="status">AI cooldown: {formatCooldown(aiCooldown.remainingSeconds)}</p>}
       {error && <p role="alert">{error}</p>}
-      <small>Chat stays in this visit. Recent turns are sent with each question. Copilot cannot change your tasks.</small>
+      <small>Chat stays in this visit. Recent turns are sent with each question. Review and confirm proposals before applying changes.</small>
     </>}
   </section>;
 }
