@@ -6,7 +6,7 @@ test("Copilot requires consent, supports follow-ups and does not mutate tasks", 
   const requests = [];
   await page.route("**/api/ai/copilot", async route => {
     requests.push(route.request().postDataJSON());
-    await route.fulfill({ json: { reply: "Start with Study AWS." } });
+    await route.fulfill({ json: { reply: "Start with Study AWS.", workspace: { open: 21, overdue: 4, dueToday: 2, dueNextSevenDays: 7, highPriority: 5, blocked: 1, unscheduled: 8 } } });
   });
   await signIn(page);
   await page.getByRole("button", { name: /Ask Copilot/ }).click();
@@ -17,6 +17,9 @@ test("Copilot requires consent, supports follow-ups and does not mutate tasks", 
   await chat.getByRole("checkbox").check();
   await chat.getByRole("button", { name: "Send question" }).click();
   await expect(chat.getByRole("log")).toContainText("Start with Study AWS.");
+  await chat.getByText("Workspace snapshot · UTC").click();
+  await expect(chat.getByText("21 open", { exact: true })).toBeVisible();
+  await expect(chat.getByText("4 overdue", { exact: true })).toBeVisible();
   await chat.getByRole("textbox", { name: "Ask a question" }).fill("Why?");
   await chat.getByRole("button", { name: "Send question" }).click();
   await expect.poll(() => requests.length).toBe(2);
@@ -29,6 +32,7 @@ test("Copilot requires consent, supports follow-ups and does not mutate tasks", 
   await chat.getByRole("button", { name: "Clear chat" }).click();
   await expect(chat.getByRole("log")).not.toContainText("Study AWS");
   await expect(chat.getByRole("checkbox")).not.toBeChecked();
+  await expect(chat.getByText("Workspace snapshot · UTC")).toHaveCount(0);
 });
 
 test("Copilot renders bounded Markdown safely, supports keyboard and scrolls inside the transcript", async ({ page }) => {

@@ -36,12 +36,26 @@ function CopilotMarkdown({ text }) {
   })}</div>;
 }
 
+const workspaceCounts = [
+  ["open", "open"], ["overdue", "overdue"], ["dueToday", "due today"],
+  ["dueNextSevenDays", "due in the 7 days after today"], ["highPriority", "high priority"],
+  ["blocked", "blocked"], ["unscheduled", "unscheduled"],
+];
+
+function WorkspaceSnapshot({ workspace }) {
+  return <details className="copilot-privacy copilot-workspace">
+    <summary>Workspace snapshot · UTC</summary>
+    <ul>{workspaceCounts.map(([key, label]) => <li key={key}><strong>{workspace[key]}</strong> {label}</li>)}</ul>
+  </details>;
+}
+
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
 
 export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCooldown, onApplied }) {
   const [availability, setAvailability] = useState("idle");
   const [consent, setConsent] = useState(false);
   const [messages, setMessages] = useState([]);
+  const [workspace, setWorkspace] = useState(null);
   const [action, setAction] = useState(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,6 +110,9 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
       if (controller.signal.aborted) return;
       if (typeof data.reply !== "string" || !data.reply.trim() || data.reply.length > 1600) throw new Error("Invalid Copilot reply. Please try again.");
       setMessages(previous => [...previous, { role: "user", text }, { role: "assistant", text: data.reply }].slice(-40));
+      const snapshot = data.workspace;
+      setWorkspace(snapshot && workspaceCounts.every(([key]) => Number.isSafeInteger(snapshot[key]) && snapshot[key] >= 0)
+        ? snapshot : null);
       const proposal = data.action;
       setAction(proposal && typeof proposal.token === "string" &&
         ["create", "priority", "reschedule"].includes(proposal.kind) ? proposal : null);
@@ -108,7 +125,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
   }
   function clear() {
     request.current?.abort(); request.current = null;
-    setBusy(false); setPending(""); setMessages([]); setAction(null); setDraft(""); setError(""); setConsent(false);
+    setBusy(false); setPending(""); setMessages([]); setWorkspace(null); setAction(null); setDraft(""); setError(""); setConsent(false);
   }
   if (!active) return null;
   return <section className="copilot" aria-label="AI Productivity Copilot">
@@ -119,8 +136,8 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
     {availability === "error" && <p role="alert">Copilot unavailable. Reopen to retry.</p>}
     {availability === "ready" && <>
       <label className="copilot-consent"><input type="checkbox" checked={consent} onChange={e => e.target.checked ? setConsent(true) : clear()} />
-        <span>I agree to send my question, recent chat and up to 15 unfinished task titles, priorities and due dates to OpenAI.</span></label>
-      <details className="copilot-privacy"><summary>Privacy &amp; context</summary><p>No task notes or account details are included automatically. Up to four recent exchanges are sent with each question. Clear chat revokes consent for this visit.</p></details>
+        <span>I agree to send my chat, workspace counts, and up to 15 unfinished task titles, priorities and due dates to OpenAI.</span></label>
+      <details className="copilot-privacy"><summary>Privacy &amp; context</summary><p>Workspace counts cover all unfinished tasks. Task notes and account details are excluded from automatic context. Up to four recent exchanges are sent with each question. Clear chat revokes consent for this visit.</p></details>
       <div className="copilot-prompts" aria-label="Suggested questions">{prompts.map(prompt => <button key={prompt} type="button" disabled={busy} onClick={() => { setDraft(prompt); composer.current?.focus(); }}>{prompt}</button>)}</div>
       <div ref={transcript} className="copilot-transcript" role="log" aria-label="Copilot conversation" aria-live="polite" tabIndex={0}>
         {messages.length === 0 && !pending && <p className="copilot-empty">What would you like to accomplish today?</p>}
@@ -131,6 +148,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
         {pending && <div className="copilot-turn user"><strong>You</strong><p>{pending}</p></div>}
         {busy && <p role="status">✦ Thinking…</p>}
       </div>
+      {consent && workspace && <WorkspaceSnapshot workspace={workspace} />}
       {consent && action && <CopilotApproval key={action.token} action={action} token={token}
         onUnauthorized={onUnauthorized} onApplied={onApplied} onDismiss={() => setAction(null)} disabled={busy} />}
       <form onSubmit={send} className="copilot-form">

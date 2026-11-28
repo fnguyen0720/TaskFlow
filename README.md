@@ -64,6 +64,7 @@ Choose **Try interactive demo** on the sign-in screen or open [the demo link](ht
 - Inspect seven-day upcoming deadlines, priority mix, 30-day recorded completion events, and owner-scoped dependency bottlenecks.
 - The deterministic Bottleneck Coach works without an AI provider. The optional AI explanation sends **only aggregated numeric metrics and a server-validated insight code** to OpenAI after the user explicitly checks consent and requests an explanation. Task titles, descriptions, notes, task IDs, and account details are not sent.
 - Rule-based recommendations remain available if inference is offline.
+- With consent, Copilot uses counts from all unfinished tasks for workload questions and up to 15 task titles, dates and priorities for specific suggestions. The chat shows its latest workspace snapshot in UTC.
 - Ask TaskFlow Copilot to create a task, change its priority, or reschedule an unfinished task. Edit the proposal card and choose **Confirm change** to apply it. Proposals expire in 30 minutes. If the task changes before approval, ask for a fresh proposal.
 
 #### Optional AI coaching configuration (API server only)

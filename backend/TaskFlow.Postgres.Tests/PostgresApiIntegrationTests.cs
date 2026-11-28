@@ -37,6 +37,9 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
     public async Task ConcurrentCopilotApprovalsCreateExactlyOneTask()
     {
         using var owner = await _factory.AuthenticatedClientAsync();
+        using var seed = await owner.PostAsJsonAsync("/api/tasks",
+            new { title = "Existing unscheduled work", priority = "High" });
+        seed.EnsureSuccessStatusCode();
         using var copilot = _factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
@@ -49,7 +52,12 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
         using var generated = await client.PostAsJsonAsync("/api/ai/copilot",
             new { consent = true, messages = new[] { new { role = "user", text = "Create a task." } } });
         generated.EnsureSuccessStatusCode();
-        var token = (await JsonAsync(generated)).GetProperty("action").GetProperty("token").GetString();
+        var reply = await JsonAsync(generated);
+        var workspace = reply.GetProperty("workspace");
+        Assert.Equal(1, workspace.GetProperty("open").GetInt32());
+        Assert.Equal(1, workspace.GetProperty("highPriority").GetInt32());
+        Assert.Equal(1, workspace.GetProperty("unscheduled").GetInt32());
+        var token = reply.GetProperty("action").GetProperty("token").GetString();
         var approval = new { confirm = true, token, title = "One approved task", priority = "High" };
         const string endpoint = "/api/ai/copilot/actions/apply";
         var requests = new[] { client.PostAsJsonAsync(endpoint, approval), client.PostAsJsonAsync(endpoint, approval) };
@@ -64,7 +72,8 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
         Assert.Equal(new[] { false, true }, results.Order());
         using var response = await client.GetAsync("/api/tasks");
         response.EnsureSuccessStatusCode();
-        Assert.Single((await JsonAsync(response)).EnumerateArray());
+        Assert.Single((await JsonAsync(response)).EnumerateArray(),
+            task => task.GetProperty("title").GetString() == "One approved task");
     }
 
     private sealed class CopilotProvider : HttpMessageHandler
