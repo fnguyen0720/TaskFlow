@@ -2409,3 +2409,26 @@ html, body, #root {
   flex: 0 0 auto;
   accent-color: #a28cec;
 }
+
+.weekly-review summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.weekly-review-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 6px;
+}
+
+.weekly-review-counts div {
+  padding: 8px;
+  border: 1px solid #494363;
+  border-radius: 8px;
+}
+
+.weekly-review-counts dd {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+}
