@@ -34,6 +34,31 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
     }
 
     [Fact]
+    public async Task CopilotMemoryUpsertAndClearAreScopedToTheSignedInAccount()
+    {
+        using var owner = await _factory.AuthenticatedClientAsync();
+        using var other = await _factory.AuthenticatedClientAsync();
+        const string endpoint = "/api/ai/copilot/memory";
+        using (var initial = await owner.PutAsJsonAsync(endpoint, new { replyStyle = "brief" }))
+            initial.EnsureSuccessStatusCode();
+        using (var replacement = await owner.PutAsJsonAsync(endpoint, new { focusMinutes = 45 }))
+            replacement.EnsureSuccessStatusCode();
+        using (var foreignDelete = await other.DeleteAsync(endpoint))
+            Assert.Equal(HttpStatusCode.NoContent, foreignDelete.StatusCode);
+        using (var read = await owner.GetAsync(endpoint))
+        {
+            read.EnsureSuccessStatusCode();
+            var saved = (await JsonAsync(read)).GetProperty("memory");
+            Assert.Equal(45, saved.GetProperty("focusMinutes").GetInt32());
+            Assert.Equal(JsonValueKind.Null, saved.GetProperty("replyStyle").ValueKind);
+        }
+        using (var cleared = await owner.DeleteAsync(endpoint))
+            Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
+        using var empty = await owner.GetAsync(endpoint);
+        Assert.Equal(JsonValueKind.Null, (await JsonAsync(empty)).GetProperty("memory").ValueKind);
+    }
+
+    [Fact]
     public async Task ConcurrentCopilotApprovalsCreateExactlyOneTask()
     {
         using var owner = await _factory.AuthenticatedClientAsync();

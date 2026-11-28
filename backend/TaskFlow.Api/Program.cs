@@ -1044,15 +1044,18 @@ app.MapPost("/api/ai/copilot", async (
         var todayUtc = DateTime.UtcNow.Date;
         var workspace = await CopilotWorkspace.ReadAsync(openTasks, db.TaskDependencies.AsNoTracking(),
             todayUtc, context.RequestAborted);
+        var memory = await CopilotMemory.ReadAsync(db, userId, context.RequestAborted);
         var candidates = AiDailyFocus.SelectCandidates(tasks);
         var answer = await AiCopilot.GenerateAsync(request, candidates,
-            workspace, todayUtc, configuration, clients, context.RequestAborted);
+            workspace, memory, todayUtc, configuration, clients, context.RequestAborted);
         return answer is null ? Results.Problem("Copilot could not generate a reply.", statusCode: 502)
             : Results.Ok(new { answer.Reply, Workspace = workspace, Action = CopilotActions.Propose(answer.Action, candidates, tasks, userId, protection) });
     }
     catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { throw; }
     catch (Exception) { return Results.Problem("Copilot could not generate a reply.", statusCode: 502); }
 }).RequireAuthorization().RequireRateLimiting("ai-coach");
+
+app.MapCopilotMemory();
 
 app.MapPost("/api/ai/copilot/actions/apply", CopilotActions.ApplyAsync).RequireAuthorization();
 
