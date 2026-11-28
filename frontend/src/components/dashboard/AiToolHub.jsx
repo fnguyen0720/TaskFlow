@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { findUpcomingDeadlineCluster, formatDateForInput } from "../../utils/taskUtils.js";
 import AiCopilot from "./AiCopilot.jsx";
 import AiSmartScheduler from "./AiSmartScheduler.jsx";
 import AiDailyPlanner from "./AiDailyPlanner.jsx";
@@ -11,14 +12,36 @@ const TOOLS = [
   { id: "schedule", symbol: "▦", title: "Smart schedule", subtitle: "Preview your week" }
 ];
 
+function workloadSuggestion({ overdueCount, dueTodayCount }, tasks) {
+  if (overdueCount > 0) return {
+    label: overdueCount === 1 ? "1 overdue task" : `${overdueCount} overdue tasks`,
+    prompt: "Help me triage my overdue tasks. What should I tackle first?",
+  };
+  if (dueTodayCount >= 3) return {
+    label: `${dueTodayCount} tasks due today`,
+    prompt: "Help me prioritize the tasks due today. What should I tackle first?",
+  };
+  const cluster = findUpcomingDeadlineCluster(tasks);
+  if (!cluster) return null;
+  const day = cluster.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  return {
+    label: `${cluster.count} tasks due ${day}`,
+    prompt: `Help me plan ahead for the tasks due on ${formatDateForInput(cluster.date)}. What can I start earlier?`,
+  };
+}
+
 // Keep all four workflows mounted while switching tools, so a user can
 // inspect another capability without losing a generated preview or edits.
 // Inactive tools remain hidden and do not automatically call OpenAI.
 export default function AiToolHub({
   token, tasks, projects, onUnauthorized, onOpenTask, onTasksCreated,
-  onViewCreatedTasks, aiCooldown
+  onViewCreatedTasks, aiCooldown, workload
 }) {
   const [selected, setSelected] = useState(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [promptRequest, setPromptRequest] = useState(null);
+  const copilotButton = useRef(null);
+  const nudge = !selected && !dismissed && workload ? workloadSuggestion(workload, tasks) : null;
   const activeTool = TOOLS.find(tool => tool.id === selected);
 
   return <section className="ai-tool-hub" aria-label="TaskFlow AI">
@@ -31,9 +54,21 @@ export default function AiToolHub({
       {selected && <button type="button" className="ai-hub-dismiss"
         onClick={() => setSelected(null)}>Close</button>}
     </header>
+    {nudge && <div className="ai-hub-nudge" role="group" aria-label="Workload suggestion">
+      <strong>{nudge.label}</strong>
+      <button type="button" className="ai-hub-nudge-action" onClick={() => {
+        setPromptRequest({ text: nudge.prompt });
+        setSelected("copilot");
+        copilotButton.current?.focus();
+      }}>Draft a plan with Copilot</button>
+      <button type="button" aria-label="Dismiss workload suggestion" className="ai-hub-nudge-dismiss" onClick={() => {
+        setDismissed(true);
+        copilotButton.current?.focus();
+      }}>×</button>
+    </div>}
     <nav className="ai-hub-choices" aria-label="AI tools">
       {TOOLS.map(tool => <button key={tool.id} type="button"
-        className="ai-hub-choice" aria-pressed={selected === tool.id}
+        ref={tool.id === "copilot" ? copilotButton : undefined} className="ai-hub-choice" aria-pressed={selected === tool.id}
         aria-controls={"ai-hub-panel-" + tool.id}
         onClick={() => setSelected(current => current === tool.id ? null : tool.id)}>
         <span className="ai-hub-choice-symbol" aria-hidden="true">{tool.symbol}</span>
@@ -46,7 +81,7 @@ export default function AiToolHub({
       <span>{activeTool.subtitle}</span>
     </div>}
     <div id="ai-hub-panel-copilot" className="ai-hub-panel" hidden={selected !== "copilot"}>
-      <AiCopilot token={token} tasks={tasks} active={selected === "copilot"} onUnauthorized={onUnauthorized} aiCooldown={aiCooldown} onApplied={onTasksCreated} />
+      <AiCopilot token={token} tasks={tasks} active={selected === "copilot"} onUnauthorized={onUnauthorized} aiCooldown={aiCooldown} onApplied={onTasksCreated} promptRequest={promptRequest} />
     </div>
     <div id="ai-hub-panel-breakdown" className="ai-hub-panel" hidden={selected !== "breakdown"}>
       <AiTaskPlanner token={token} projects={projects} onUnauthorized={onUnauthorized}

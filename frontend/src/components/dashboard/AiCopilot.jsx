@@ -52,7 +52,7 @@ function WorkspaceSnapshot({ workspace }) {
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
 
-export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCooldown, onApplied }) {
+export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCooldown, onApplied, promptRequest }) {
   const [availability, setAvailability] = useState("idle");
   const [consent, setConsent] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -64,6 +64,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
   const request = useRef(null);
   const transcript = useRef(null);
   const composer = useRef(null);
+  const consumedPrompt = useRef(null);
   const [pending, setPending] = useState("");
   const unauthorized = useRef(onUnauthorized);
   unauthorized.current = onUnauthorized;
@@ -85,6 +86,13 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
   useEffect(() => {
     if (active && transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight;
   }, [active, availability, messages, pending, busy]);
+  useEffect(() => {
+    if (!active || availability !== "ready" || !promptRequest || consumedPrompt.current === promptRequest) return;
+    consumedPrompt.current = promptRequest;
+    setDraft(current => current || promptRequest.text);
+    composer.current?.focus();
+  }, [active, availability, promptRequest]);
+
   const open = tasks.filter(task => !task.completed);
   const prompts = open.length ? ["What should I work on next?", "Help me prioritize my deadlines.", "Is my workload manageable?"] : ["Help me plan a productive day.", "How can I build a consistent routine?"];
   const allowed = consent && availability === "ready" && !busy && aiCooldown.remainingSeconds === 0;
