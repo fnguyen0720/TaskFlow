@@ -58,8 +58,10 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
         Assert.Equal(JsonValueKind.Null, (await JsonAsync(empty)).GetProperty("memory").ValueKind);
     }
 
-    [Fact]
-    public async Task ConcurrentCopilotApprovalsCreateExactlyOneTask()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConcurrentCopilotApprovalsExecuteOnce(bool batch)
     {
         using var owner = await _factory.AuthenticatedClientAsync();
         using var seed = await owner.PostAsJsonAsync("/api/tasks",
@@ -70,21 +72,24 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?> { ["AiCoach:Enabled"] = "true", ["OPENAI_API_KEY"] = "integration-test" }));
             builder.ConfigureTestServices(services => services.AddHttpClient("ai-coach")
-                .ConfigurePrimaryHttpMessageHandler(() => new CopilotProvider()));
+                .ConfigurePrimaryHttpMessageHandler(() => new CopilotProvider(batch)));
         });
         using var client = copilot.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
         client.DefaultRequestHeaders.Authorization = owner.DefaultRequestHeaders.Authorization;
         using var generated = await client.PostAsJsonAsync("/api/ai/copilot",
-            new { consent = true, messages = new[] { new { role = "user", text = "Create a task." } } });
+            new { consent = true, messages = new[] { new { role = "user", text = batch ? "Change priority and due date." : "Create a task." } } });
         generated.EnsureSuccessStatusCode();
         var reply = await JsonAsync(generated);
         var workspace = reply.GetProperty("workspace");
         Assert.Equal(1, workspace.GetProperty("open").GetInt32());
         Assert.Equal(1, workspace.GetProperty("highPriority").GetInt32());
         Assert.Equal(1, workspace.GetProperty("unscheduled").GetInt32());
-        var token = reply.GetProperty("action").GetProperty("token").GetString();
-        var approval = new { confirm = true, token, title = "One approved task", priority = "High" };
-        const string endpoint = "/api/ai/copilot/actions/apply";
+        var token = reply.GetProperty(batch ? "batch" : "action").GetProperty("token").GetString();
+        object approval = batch
+            ? new { confirm = true, token, changes = new object[] {
+                new { index = 0, priority = "Low" }, new { index = 1, dueDate = "2026-12-04" } } }
+            : new { confirm = true, token, title = "One approved task", priority = "High" };
+        var endpoint = "/api/ai/copilot/actions/" + (batch ? "batch" : "apply");
         var requests = new[] { client.PostAsJsonAsync(endpoint, approval), client.PostAsJsonAsync(endpoint, approval) };
         await Task.WhenAll(requests);
         var results = new List<bool>();
@@ -97,18 +102,29 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
         Assert.Equal(new[] { false, true }, results.Order());
         using var response = await client.GetAsync("/api/tasks");
         response.EnsureSuccessStatusCode();
-        Assert.Single((await JsonAsync(response)).EnumerateArray(),
-            task => task.GetProperty("title").GetString() == "One approved task");
+        var tasks = await JsonAsync(response);
+        if (batch)
+        {
+            var task = Assert.Single(tasks.EnumerateArray());
+            Assert.Equal("Low", task.GetProperty("priority").GetString());
+            Assert.StartsWith("2026-12-04", task.GetProperty("dueDate").GetString());
+        }
+        else
+        {
+            Assert.Single(tasks.EnumerateArray(), task => task.GetProperty("title").GetString() == "One approved task");
+        }
     }
 
-    private sealed class CopilotProvider : HttpMessageHandler
+    private sealed class CopilotProvider(bool batch) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            var output = JsonSerializer.Serialize(new
-            {
-                reply = "Review this task.", action = new { kind = "create", title = "Draft", priority = "High" }
-            });
+            var output = batch
+                ? JsonSerializer.Serialize(new { reply = "Review two changes.", actions = new object[] {
+                    new { kind = "priority", taskRef = 1, priority = "Low" },
+                    new { kind = "reschedule", taskRef = 1, dueDate = "2026-12-04" } } })
+                : JsonSerializer.Serialize(new { reply = "Review this task.",
+                    action = new { kind = "create", title = "Draft", priority = "High" } });
             var body = new { output = new[] { new { content = new[] { new { type = "output_text", text = output } } } } };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body) });
         }

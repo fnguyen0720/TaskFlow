@@ -4,37 +4,47 @@ import { fetchForSession } from "../../utils/browserSession.js";
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
 const labels = { create: "Create task", priority: "Change priority", reschedule: "Reschedule task" };
 
-export default function CopilotApproval({ action, token, onUnauthorized, onApplied, onDismiss, disabled }) {
-  const [title, setTitle] = useState(action.title ?? "");
-  const [priority, setPriority] = useState(action.priority ?? "Medium");
-  const [date, setDate] = useState(action.dueDate ?? "");
+export default function CopilotApproval({ action, batch, token, onUnauthorized, onApplied, onDismiss, disabled }) {
+  const proposals = batch?.changes ?? [action];
+  const [edits, setEdits] = useState(() => proposals.map(item => ({
+    selected: true, title: item.title ?? "", priority: item.priority ?? "Medium", date: item.dueDate ?? "",
+  })));
   const [status, setStatus] = useState("review");
   const [error, setError] = useState("");
   const submitting = useRef(false);
-  const creating = action.kind === "create";
-  const rescheduling = action.kind === "reschedule";
+  const selected = edits.flatMap((edit, index) => {
+    if (!edit.selected) return [];
+    const kind = proposals[index].kind;
+    return [{
+      index, title: kind === "create" ? edit.title.trim() : null,
+      priority: kind === "reschedule" ? null : edit.priority,
+      dueDate: kind === "priority" ? null : edit.date || null,
+    }];
+  });
+
+  function change(index, patch) {
+    setEdits(current => current.map((item, position) => position === index ? { ...item, ...patch } : item));
+  }
 
   async function apply(event) {
     event.preventDefault();
-    if (disabled || submitting.current || status !== "review") return;
+    if (disabled || submitting.current || status !== "review" || !selected.length) return;
     submitting.current = true;
     setStatus("saving");
     setError("");
     try {
-      const response = await fetchForSession(API + "/api/ai/copilot/actions/apply", {
+      const response = await fetchForSession(API + "/api/ai/copilot/actions/" + (batch ? "batch" : "apply"), {
         method: "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          confirm: true, token: action.token,
-          title: creating ? title.trim() : null,
-          priority: rescheduling ? null : priority,
-          dueDate: creating || rescheduling ? date || null : null,
-        }),
+        body: JSON.stringify(batch
+          ? { confirm: true, token: batch.token, changes: selected.map(({ index, priority, dueDate }) => ({ index, priority, dueDate })) }
+          : { confirm: true, token: action.token, title: selected[0].title,
+            priority: selected[0].priority, dueDate: selected[0].dueDate }),
       });
       if (response.status === 401) { onUnauthorized?.(token); return; }
       if (response.status === 404 || response.status === 409) {
         setStatus("stale");
-        setError("The task changed or is no longer available. Ask Copilot for a new proposal.");
+        setError("A selected task changed or is no longer available. Ask Copilot for a new proposal.");
         return;
       }
       if (response.status === 400) throw new Error("This proposal may have expired. Review the fields or ask Copilot again.");
@@ -50,24 +60,37 @@ export default function CopilotApproval({ action, token, onUnauthorized, onAppli
     }
   }
 
-  if (status === "applied") return <p role="status">Change applied.</p>;
+  if (status === "applied") return <p role="status">{batch ? "Selected changes applied." : "Change applied."}</p>;
   if (status === "already-applied") return <p role="status">This proposal was already applied.</p>;
-  return <form className="copilot-approval" aria-label={"Review: " + labels[action.kind]} onSubmit={apply}>
-    <strong>{labels[action.kind]}</strong>
-    {!creating && <p>{action.taskTitle}</p>}
-    {action.kind === "priority" && <small>Current priority · {action.currentPriority}</small>}
-    {rescheduling && <small>Current due date · {action.currentDueDate || "None"}</small>}
-    <fieldset disabled={status !== "review" || disabled}>
-      {creating && <label>Task title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={100} required /></label>}
-      {!rescheduling && <label>Priority<select value={priority} onChange={event => setPriority(event.target.value)}>
-        <option>Low</option><option>Medium</option><option>High</option>
-      </select></label>}
-      {(creating || rescheduling) && <label>Due date<input type="date" value={date}
-        onChange={event => setDate(event.target.value)} required={rescheduling} /></label>}
-      <button type="submit" disabled={creating && !title.trim()}>Confirm change</button>
-    </fieldset>
+  const locked = status !== "review" || disabled;
+  return <form className="copilot-approval" aria-label={batch ? "Review task changes" : "Review: " + labels[action.kind]} onSubmit={apply}>
+    {batch && <strong>Review task changes</strong>}
+    {proposals.map((item, index) => {
+      const edit = edits[index];
+      const creating = item.kind === "create";
+      const rescheduling = item.kind === "reschedule";
+      return <div className={batch ? "copilot-batch-item" : undefined} key={index}>
+        {batch ? <label className="copilot-batch-select">
+          <input type="checkbox" checked={edit.selected} disabled={locked}
+            onChange={event => change(index, { selected: event.target.checked })} />
+          <strong>{labels[item.kind]} · {item.taskTitle}</strong>
+        </label> : <><strong>{labels[item.kind]}</strong>{!creating && <p>{item.taskTitle}</p>}</>}
+        {item.kind === "priority" && <small>Current priority · {item.currentPriority}</small>}
+        {rescheduling && <small>Current due date · {item.currentDueDate || "None"}</small>}
+        <fieldset disabled={locked || !edit.selected}>
+          {creating && <label>Task title<input value={edit.title} onChange={event => change(index, { title: event.target.value })} maxLength={100} required /></label>}
+          {!rescheduling && <label>Priority<select value={edit.priority} onChange={event => change(index, { priority: event.target.value })}>
+            <option>Low</option><option>Medium</option><option>High</option>
+          </select></label>}
+          {(creating || rescheduling) && <label>Due date<input type="date" value={edit.date}
+            onChange={event => change(index, { date: event.target.value })} required={rescheduling} /></label>}
+          {!batch && <button type="submit" disabled={creating && !edit.title.trim()}>Confirm change</button>}
+        </fieldset>
+      </div>;
+    })}
+    {batch && <button type="submit" disabled={locked || !selected.length}>Confirm selected changes ({selected.length})</button>}
     <button type="button" onClick={onDismiss} disabled={status === "saving"}>Dismiss proposal</button>
-    {status === "saving" && <p role="status">Applying change…</p>}
+    {status === "saving" && <p role="status">Applying changes…</p>}
     {error && <p role="alert">{error}</p>}
   </form>;
 }

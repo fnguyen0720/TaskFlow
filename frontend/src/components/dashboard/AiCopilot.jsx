@@ -57,6 +57,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
   const [consent, setConsent] = useState(false);
   const [messages, setMessages] = useState([]);
   const [workspace, setWorkspace] = useState(null);
+  const [batch, setBatch] = useState(null);
   const [action, setAction] = useState(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,6 +123,11 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
       const snapshot = data.workspace;
       setWorkspace(snapshot && workspaceCounts.every(([key]) => Number.isSafeInteger(snapshot[key]) && snapshot[key] >= 0)
         ? snapshot : null);
+      const proposedBatch = data.batch;
+      setBatch(proposedBatch && typeof proposedBatch.token === "string" &&
+        Array.isArray(proposedBatch.changes) && proposedBatch.changes.length >= 2 && proposedBatch.changes.length <= 3 &&
+        proposedBatch.changes.every(change => change && ["priority", "reschedule"].includes(change.kind))
+        ? proposedBatch : null);
       const proposal = data.action;
       setAction(proposal && typeof proposal.token === "string" &&
         ["create", "priority", "reschedule"].includes(proposal.kind) ? proposal : null);
@@ -134,7 +140,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
   }
   function clear() {
     request.current?.abort(); request.current = null;
-    setBusy(false); setPending(""); setMessages([]); setWorkspace(null); setAction(null); setDraft(""); setError(""); setConsent(false);
+    setBusy(false); setPending(""); setMessages([]); setWorkspace(null); setBatch(null); setAction(null); setDraft(""); setError(""); setConsent(false);
   }
   if (!active) return null;
   return <section className="copilot" aria-label="AI Productivity Copilot">
@@ -159,8 +165,8 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
         {busy && <p role="status">✦ Thinking…</p>}
       </div>
       {consent && workspace && <WorkspaceSnapshot workspace={workspace} />}
-      {consent && action && <CopilotApproval key={action.token} action={action} token={token}
-        onUnauthorized={onUnauthorized} onApplied={onApplied} onDismiss={() => setAction(null)} disabled={busy} />}
+      {consent && (batch || action) && <CopilotApproval key={batch?.token ?? action.token} action={action} batch={batch} token={token}
+        onUnauthorized={onUnauthorized} onApplied={onApplied} onDismiss={() => { setBatch(null); setAction(null); }} disabled={busy} />}
       <form onSubmit={send} className="copilot-form">
         <label className="copilot-sr-only" htmlFor="copilot-question">Ask a question</label>
         <textarea ref={composer} id="copilot-question" value={draft} onChange={e => setDraft(e.target.value)}
