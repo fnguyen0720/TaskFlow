@@ -77,6 +77,24 @@ export function getTaskStats(tasks, now = new Date()) {
   return { completedCount, totalCount, activeCount, overdueCount, dueTodayCount, completionRate };
 }
 
+export function findUpcomingDeadlineCluster(tasks, now = new Date()) {
+  const today = dueDayNumber(now);
+  if (today === null) return null;
+  const counts = Array(7).fill(0);
+  for (const task of tasks) {
+    if (task.completed) continue;
+    const due = dueDayNumber(task.dueDate);
+    if (due !== null && due > today && due <= today + counts.length) {
+      counts[due - today - 1]++;
+    }
+  }
+  const index = counts.findIndex(count => count >= 3);
+  if (index === -1) return null;
+  const date = calendarDate(now);
+  date.setDate(date.getDate() + index + 1);
+  return { date, count: counts[index] };
+}
+
 export function getTaskViews(tasks, now = new Date()) {
   const today = dueDayNumber(now);
   const views = { all: tasks, today: [], upcoming: [], unscheduled: [] };

@@ -2331,3 +2331,46 @@ html, body, #root {
   border: 1px solid #494363;
   border-radius: 8px;
 }
+
+.ai-hub-nudge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid #494363;
+  border-radius: 10px;
+  background: #242233;
+  color: #ebe7f9;
+  font-size: 13px;
+}
+
+.ai-hub-nudge strong {
+  margin-right: auto;
+}
+
+.ai-hub-nudge button {
+  min-height: 36px;
+  border-radius: 7px;
+  color: #e9deff;
+  cursor: pointer;
+}
+
+.ai-hub-nudge-action {
+  padding: 4px 9px;
+  border: 1px solid #63528d;
+  background: #393153;
+}
+
+.ai-hub-nudge-dismiss {
+  min-width: 36px;
+  border: 0;
+  background: transparent;
+  font-size: 19px;
+}
+
+.ai-hub-nudge button:focus-visible {
+  outline: 2px solid #c4aeff;
+  outline-offset: 2px;
+}
