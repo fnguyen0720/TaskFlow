@@ -468,7 +468,7 @@ function LiveApp({ onDemo }) {
         projects={projects.status === "ready" ? projects.projects : []}
         onUnauthorized={handleUnauthorized} onOpenTask={openTaskFromPalette}
         onTasksCreated={reloadLatestTask} onViewCreatedTasks={viewNewTasks}
-        aiCooldown={aiCooldown} workload={ready ? { overdueCount, dueTodayCount } : null} /></div>;
+        aiCooldown={aiCooldown} tasksReady={ready} workload={ready ? { overdueCount, dueTodayCount } : null} /></div>;
           default: return null;
         }
       })}

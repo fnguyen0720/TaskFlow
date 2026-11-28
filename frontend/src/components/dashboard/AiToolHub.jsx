@@ -35,7 +35,7 @@ function workloadSuggestion({ overdueCount, dueTodayCount }, tasks) {
 // Inactive tools remain hidden and do not automatically call OpenAI.
 export default function AiToolHub({
   token, tasks, projects, onUnauthorized, onOpenTask, onTasksCreated,
-  onViewCreatedTasks, aiCooldown, workload
+  onViewCreatedTasks, aiCooldown, workload, tasksReady
 }) {
   const [selected, setSelected] = useState(null);
   const [dismissed, setDismissed] = useState(false);
@@ -89,7 +89,7 @@ export default function AiToolHub({
         aiCooldown={aiCooldown} embedded active={selected === "breakdown"} />
     </div>
     <div id="ai-hub-panel-daily" className="ai-hub-panel" hidden={selected !== "daily"}>
-      <AiDailyPlanner token={token} tasks={tasks} onUnauthorized={onUnauthorized}
+      <AiDailyPlanner token={token} tasks={tasks} tasksReady={tasksReady} onUnauthorized={onUnauthorized}
         onOpenTask={onOpenTask} aiCooldown={aiCooldown}
         embedded active={selected === "daily"} />
     </div>
