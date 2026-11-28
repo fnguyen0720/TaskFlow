@@ -1124,6 +1124,7 @@ test("expired API session returns to sign-in with an honest recovery message", a
   const api = await installMockApi(page, {
     initialTasks: [fixtureTask(801, "Protected task", "2026-11-19")],
     unauthorizedTaskReads: 1,
+    expiredSession: true,
   });
   await page.goto("/");
   await page.getByPlaceholder("Email address").fill("tester@example.com");
@@ -1160,7 +1161,7 @@ test("sign-out in another tab immediately removes protected workspace data", asy
   await expect(page.getByRole("list", { name: "Tasks" })).toContainText("Private task");
   const otherTab = await context.newPage();
   await otherTab.goto("/");
-  await otherTab.evaluate(() => localStorage.removeItem("taskflow_token"));
+  await otherTab.evaluate(() => localStorage.removeItem("taskflow_browser_session"));
   await expect(page.getByRole("navigation", { name: "Task views" })).toHaveCount(0);
   await expect(page.locator(".auth-form [role=status]")).toContainText("signed out in another tab");
   await otherTab.close();
@@ -1200,7 +1201,7 @@ test("account identity never exposes stale email after another tab signs out", a
   await expect(page.locator(".account-identity-email")).toContainText("tester@example.com");
   const otherTab = await context.newPage();
   await otherTab.goto("/");
-  await otherTab.evaluate(() => localStorage.removeItem("taskflow_token"));
+  await otherTab.evaluate(() => localStorage.removeItem("taskflow_browser_session"));
   await expect(page.locator(".account-identity")).toHaveCount(0);
   await otherTab.close();
 });
@@ -1459,7 +1460,9 @@ test("preferences never carry into another verified account in the same browser"
 
   const other = await context.newPage();
   await installMockApi(other, { accountEmail: "second@example.com" });
-  await other.goto("/");
+  await page.getByRole("button", { name: /Log out/ }).click();
+  await expect(page.getByRole("button", { name: "Sign In" })).toBeEnabled();
+  await signIn(other);
   await expect(other.getByRole("button", { name: "Workspace settings" })).toBeEnabled();
   await expect(other.locator(".app.density-compact")).toHaveCount(0);
   await other.getByRole("button", { name: "Workspace settings" }).click();
@@ -1679,4 +1682,28 @@ test("project rename rejects duplicate names without losing the editor or tasks"
   expect(api.projects.map(p => p.name).sort()).toEqual(["Personal", "Work"]);
   await shelf.getByRole("button", { name: "Cancel" }).click();
   await expect(shelf.getByRole("button", { name: "Rename project" })).toBeVisible();
+});
+
+
+test("Remember Me renews a rejected access token and restores the workspace on reload", async ({ page }) => {
+  const api = await installMockApi(page, {
+    initialTasks: [fixtureTask(1401, "Remembered task", "2026-11-19")],
+    unauthorizedTaskReads: 1,
+  });
+  await page.goto("/");
+  const remember = page.getByRole("checkbox", { name: "Remember me for 30 days" });
+  await expect(remember).not.toBeChecked();
+  await remember.check();
+  await page.getByPlaceholder("Email address").fill("tester@example.com");
+  await page.getByPlaceholder("Password").fill("ValidPassword123!");
+  await page.getByRole("button", { name: "Sign In" }).click();
+  await expect(page.getByRole("list", { name: "Tasks" })).toContainText("Remembered task");
+  expect(api.calls.find(call => call.pathname === "/browser-session/login").body.rememberMe).toBe(true);
+  expect(api.calls.filter(call => call.pathname === "/browser-session/refresh")).toHaveLength(1);
+  expect(await page.evaluate(() => Object.values(localStorage))).not.toContain("e2e-isolated-token");
+  await page.reload();
+  await expect(page.getByRole("list", { name: "Tasks" })).toContainText("Remembered task");
+  await page.getByRole("button", { name: /Log out/ }).click();
+  await expect(page.getByRole("button", { name: "Sign In" })).toBeEnabled();
+  expect(api.calls.some(call => call.pathname === "/browser-session/logout")).toBe(true);
 });

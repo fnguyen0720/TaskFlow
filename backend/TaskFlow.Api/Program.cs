@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using System.Text.Json;
 
 using System.Security.Claims;
@@ -97,6 +99,16 @@ builder.Services.AddTransient<Microsoft.AspNetCore.Identity.IEmailSender<Applica
     sp => sp.GetRequiredService<TaskFlowIdentityEmailSender>());
 builder.Services.Configure<Microsoft.AspNetCore.Identity.DataProtectionTokenProviderOptions>(
     options => options.TokenLifespan = TimeSpan.FromHours(2));
+
+var usesPostgres = string.Equals(builder.Configuration["DatabaseProvider"], "Postgres",
+    StringComparison.OrdinalIgnoreCase);
+if (usesPostgres)
+{
+    builder.Services.AddDataProtection().SetApplicationName("TaskFlow");
+    builder.Services.AddSingleton<PostgresDataProtectionKeys>();
+    builder.Services.AddOptions<KeyManagementOptions>().Configure<PostgresDataProtectionKeys>(
+        (options, repository) => options.XmlRepository = repository);
+}
 
 builder.Services.AddAuthorization();
 builder.Services.AddOpenApi();
@@ -265,11 +277,14 @@ _ = app.Services.GetRequiredService<AccountEmailDelivery>();
 // The Render service auto-deploys main. Expand the production PostgreSQL
 // schema BEFORE starting the new API so existing tasks remain available.
 // This upgrade is additive and idempotent; a failed preflight aborts startup.
-if (app.Environment.IsProduction() &&
-    string.Equals(app.Configuration["DatabaseProvider"], "Postgres",
-        StringComparison.OrdinalIgnoreCase))
+if (app.Environment.IsProduction() && usesPostgres)
 {
     await RecurringProductionMigration.EnsureAppliedAsync(app.Services);
+}
+
+if (usesPostgres)
+{
+    await PostgresDataProtectionKeys.EnsureCreatedAsync(app.Services);
 }
 
 if (app.Environment.IsDevelopment())
@@ -289,6 +304,7 @@ app.Use(async (context, next) =>
 app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthentication();
+app.Use(BrowserSessions.ValidateAsync);
 app.UseAuthorization();
 
 // Grouping with an empty prefix preserves /register, /login, and all other
@@ -296,6 +312,7 @@ app.UseAuthorization();
 var identityEndpoints = app.MapGroup("");
 identityEndpoints.RequireRateLimiting("authentication");
 identityEndpoints.MapIdentityApi<ApplicationUser>();
+app.MapBrowserSessions();
 
 // The signed-in account identity is read-only and scoped solely to the bearer token.
 // Never accept account IDs from clients or cache an identity response across users.

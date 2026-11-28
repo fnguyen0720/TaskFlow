@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useRef, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
@@ -20,7 +21,7 @@ export default function AiCoachOptIn({ token, recommendations, onUnauthorized })
     setCapabilities({ status: "loading" });
     setResult({ status: "idle" });
     setConsent(false);
-    fetch(`${API}/api/analytics/coach/capabilities`, {
+    fetchForSession(`${API}/api/analytics/coach/capabilities`, {
       headers: { Authorization: `Bearer ${token}` }, signal: controller.signal
     }).then(async response => {
       if (response.status === 401) { unauthorizedRef.current?.(token); return null; }
@@ -46,7 +47,7 @@ export default function AiCoachOptIn({ token, recommendations, onUnauthorized })
     const id = selected;
     setResult({ status: "loading" });
     try {
-      const response = await fetch(`${API}/api/analytics/coach/explain`, {
+      const response = await fetchForSession(`${API}/api/analytics/coach/explain`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ insightId: id }),

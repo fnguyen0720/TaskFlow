@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useRef, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
@@ -18,7 +19,7 @@ export default function TaskDependencies({ task, tasks, token, onUnauthorized, o
     setInitial(null);
     setSelected([]);
     setError("");
-    fetch(`${API}/api/tasks/${task.id}/dependencies`, {
+    fetchForSession(`${API}/api/tasks/${task.id}/dependencies`, {
       headers: { Authorization: `Bearer ${token}` }, signal: controller.signal
     }).then(async response => {
       if (response.status === 401) { onUnauthorizedRef.current(token); return null; }
@@ -50,7 +51,7 @@ export default function TaskDependencies({ task, tasks, token, onUnauthorized, o
     if (!changed || busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch(`${API}/api/tasks/${task.id}/dependencies`, {
+      const response = await fetchForSession(`${API}/api/tasks/${task.id}/dependencies`, {
         method: "PUT",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ dependsOnIds: selected, expectedDependsOnIds: initial })

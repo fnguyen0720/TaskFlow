@@ -1,3 +1,4 @@
+import { fetchForSession } from "../utils/browserSession.js";
 import { useEffect, useRef, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
@@ -12,7 +13,7 @@ export function useCompletionHistory({ token, tasks, enabled, onUnauthorized }) 
     if (!token || !enabled) return;
     const controller = new AbortController();
     setState({ token, status: "loading", data: null });
-    fetch(`${API}/api/analytics/completions`, {
+    fetchForSession(`${API}/api/analytics/completions`, {
       headers: { Authorization: `Bearer ${token}` }, signal: controller.signal
     }).then(async response => {
       if (controller.signal.aborted) return null;
