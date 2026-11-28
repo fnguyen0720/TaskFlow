@@ -1,6 +1,39 @@
 import { useEffect, useRef, useState } from "react";
 import { formatCooldown } from "../../hooks/useAiCooldown.js";
 
+// Deliberately limited Markdown: React escapes every text node. No HTML, URLs,
+// image loading, or third-party renderer; unsupported syntax stays literal.
+function inline(text) {
+  return text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n]+\*)/g).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4)
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2)
+      return <code key={index}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2)
+      return <em key={index}>{part.slice(1, -1)}</em>;
+    return part;
+  });
+}
+function CopilotMarkdown({ text }) {
+  const blocks = [];
+  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
+    const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    const kind = bullet ? "ul" : numbered ? "ol" : "p";
+    const value = bullet?.[1] ?? numbered?.[1] ?? line;
+    if (!value.trim()) { blocks.push({ kind: "break", lines: [] }); continue; }
+    const last = blocks[blocks.length - 1];
+    if (last?.kind === kind && kind !== "p") last.lines.push(value);
+    else blocks.push({ kind, lines: [value] });
+  }
+  return <div className="copilot-markdown">{blocks.map(({kind, lines}, index) => {
+    if (kind === "break") return null;
+    if (kind === "p") return <p key={index}>{inline(lines[0])}</p>;
+    const List = kind;
+    return <List key={index}>{lines.map((line, i) => <li key={i}>{inline(line)}</li>)}</List>;
+  })}</div>;
+}
+
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
 
 export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCooldown }) {
@@ -11,6 +44,9 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef(null);
+  const transcript = useRef(null);
+  const composer = useRef(null);
+  const [pending, setPending] = useState("");
   const unauthorized = useRef(onUnauthorized);
   unauthorized.current = onUnauthorized;
   useEffect(() => {
@@ -28,6 +64,9 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
     return () => controller.abort();
   }, [active, token]);
   useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (active && transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight;
+  }, [active, availability, messages, pending, busy]);
   const open = tasks.filter(task => !task.completed);
   const prompts = open.length ? ["What should I work on next?", "Help me prioritize my deadlines.", "Is my workload manageable?"] : ["Help me plan a productive day.", "How can I build a consistent routine?"];
   const allowed = consent && availability === "ready" && !busy && aiCooldown.remainingSeconds === 0;
@@ -39,6 +78,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
+    setPending(text);
     setError("");
     try {
       const response = await fetch(API + "/api/ai/copilot", {
@@ -52,36 +92,48 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
       const data = await response.json();
       if (controller.signal.aborted) return;
       if (typeof data.reply !== "string" || !data.reply.trim() || data.reply.length > 1600) throw new Error("Invalid Copilot reply. Please try again.");
-      setMessages([...outgoing, { role: "assistant", text: data.reply }]);
+      setMessages(previous => [...previous, { role: "user", text }, { role: "assistant", text: data.reply }].slice(-40));
       setDraft("");
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure.message || "Copilot unavailable.");
     } finally {
-      if (request.current === controller) { request.current = null; setBusy(false); }
+      if (request.current === controller) { request.current = null; setBusy(false); setPending(""); }
     }
   }
   function clear() {
     request.current?.abort(); request.current = null;
-    setBusy(false); setMessages([]); setDraft(""); setError(""); setConsent(false);
+    setBusy(false); setPending(""); setMessages([]); setDraft(""); setError(""); setConsent(false);
   }
   if (!active) return null;
   return <section className="copilot" aria-label="AI Productivity Copilot">
-    <header className="copilot-header"><div><h3>Ask Copilot</h3><p>Read-only advice for your workspace.</p></div>
+    <header className="copilot-header"><div><h3><span aria-hidden="true">✦ </span>TaskFlow Copilot</h3><p>Read-only · Your productivity assistant</p></div>
       <button type="button" onClick={clear}>Clear chat</button></header>
     {availability === "loading" && <p role="status">Checking AI availability…</p>}
     {availability === "disabled" && <p role="status">Copilot is not configured.</p>}
     {availability === "error" && <p role="alert">Copilot unavailable. Reopen to retry.</p>}
     {availability === "ready" && <>
       <label className="copilot-consent"><input type="checkbox" checked={consent} onChange={e => e.target.checked ? setConsent(true) : clear()} />
-        <span>I agree to send my question, recent chat and up to 15 unfinished task titles, priorities and due dates to OpenAI. No task notes or account details are included.</span></label>
-      <div className="copilot-prompts" aria-label="Suggested questions">{prompts.map(prompt => <button key={prompt} type="button" disabled={busy} onClick={() => setDraft(prompt)}>{prompt}</button>)}</div>
-      <div className="copilot-transcript" role="log" aria-label="Copilot conversation" aria-live="polite">
-        {messages.map((message, index) => <div key={index} className={"copilot-turn " + message.role}><strong>{message.role === "user" ? "You" : "Copilot"}</strong><p>{message.text}</p></div>)}
-        {busy && <p role="status">Thinking…</p>}
+        <span>I agree to send my question, recent chat and up to 15 unfinished task titles, priorities and due dates to OpenAI.</span></label>
+      <details className="copilot-privacy"><summary>Privacy &amp; context</summary><p>No task notes or account details are included automatically. Up to four recent exchanges are sent with each question. Clear chat revokes consent for this visit.</p></details>
+      <div className="copilot-prompts" aria-label="Suggested questions">{prompts.map(prompt => <button key={prompt} type="button" disabled={busy} onClick={() => { setDraft(prompt); composer.current?.focus(); }}>{prompt}</button>)}</div>
+      <div ref={transcript} className="copilot-transcript" role="log" aria-label="Copilot conversation" aria-live="polite" tabIndex={0}>
+        {messages.length === 0 && !pending && <p className="copilot-empty">What would you like to accomplish today?</p>}
+        {messages.map((message, index) => <div key={index} className={"copilot-turn " + message.role}>
+          <strong>{message.role === "user" ? "You" : "✦ Copilot"}</strong>
+          {message.role === "assistant" ? <CopilotMarkdown text={message.text} /> : <p>{message.text}</p>}
+        </div>)}
+        {pending && <div className="copilot-turn user"><strong>You</strong><p>{pending}</p></div>}
+        {busy && <p role="status">✦ Thinking…</p>}
       </div>
-      <form onSubmit={send} className="copilot-form"><label htmlFor="copilot-question">Ask a question</label>
-        <textarea id="copilot-question" value={draft} onChange={e => setDraft(e.target.value)} maxLength={600} disabled={busy} rows={3} placeholder="What should I focus on?" />
-        <button type="submit" disabled={!allowed || !draft.trim()}>{busy ? "Thinking…" : "Send question"}</button></form>
+      <form onSubmit={send} className="copilot-form">
+        <label className="copilot-sr-only" htmlFor="copilot-question">Ask a question</label>
+        <textarea ref={composer} id="copilot-question" value={draft} onChange={e => setDraft(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+            e.preventDefault(); if (allowed && draft.trim()) void send(e);
+          } }} maxLength={600} disabled={busy} rows={2} placeholder="Message Copilot…" />
+        <button className="copilot-send" type="submit" aria-label="Send question" title="Send question" disabled={!allowed || !draft.trim()}><span aria-hidden="true">↑</span></button>
+      </form>
+      <small className="copilot-keyboard">Enter to send · Shift+Enter for a new line</small>
       {aiCooldown.remainingSeconds > 0 && <p role="status">AI cooldown: {formatCooldown(aiCooldown.remainingSeconds)}</p>}
       {error && <p role="alert">{error}</p>}
       <small>Chat stays in this visit. Recent turns are sent with each question. Copilot cannot change your tasks.</small>

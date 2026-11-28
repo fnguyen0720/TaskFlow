@@ -41,7 +41,7 @@ export default function AiToolHub({
         <span className="ai-hub-choice-description">{tool.subtitle}</span>
       </button>)}
     </nav>
-    {activeTool && <div className="ai-hub-current-title">
+    {activeTool && selected !== "copilot" && <div className="ai-hub-current-title">
       <strong>{activeTool.title}</strong>
       <span>{activeTool.subtitle}</span>
     </div>}

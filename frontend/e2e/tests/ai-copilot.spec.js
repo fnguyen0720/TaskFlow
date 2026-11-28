@@ -30,3 +30,32 @@ test("Copilot requires consent, supports follow-ups and does not mutate tasks", 
   await expect(chat.getByRole("log")).not.toContainText("Study AWS");
   await expect(chat.getByRole("checkbox")).not.toBeChecked();
 });
+
+test("Copilot renders bounded Markdown safely, supports keyboard and scrolls inside the transcript", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await installMockApi(page, { aiPlannerEnabled: true, initialTasks: [fixtureTask(8, "Study AWS", "2026-12-01")] });
+  const requests = [];
+  await page.route("**/api/ai/copilot", async route => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ json: { reply: "**Study AWS**\n- First step\n- Next step\n<img src=x onerror=alert(1)>\n[unsafe](javascript:alert(1))\n" + "Long text ".repeat(90) } });
+  });
+  await signIn(page);
+  await page.getByRole("button", { name: /Ask Copilot/ }).click();
+  const chat = page.getByRole("region", { name: "AI Productivity Copilot" });
+  const input = chat.getByRole("textbox", { name: "Ask a question" });
+  await input.fill("Test");
+  await input.press("Enter");
+  expect(requests).toHaveLength(0);
+  await chat.getByRole("checkbox").check();
+  await input.press("Shift+Enter");
+  await expect(input).toHaveValue("Test\n");
+  await input.press("Enter");
+  const log = chat.getByRole("log");
+  await expect(log.locator(".copilot-markdown strong")).toHaveText("Study AWS");
+  await expect(log.locator("li")).toHaveCount(2);
+  await expect(log.locator("img, a, script")).toHaveCount(0);
+  await expect(log).toContainText("<img src=x onerror=alert(1)>");
+  await expect.poll(() => log.evaluate(el => Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop))).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(requests).toHaveLength(1);
+});
