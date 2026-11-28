@@ -80,7 +80,7 @@ public static class AiCoachExplanation
 
     public static async Task<string?> GenerateAsync(
         string evidence, IConfiguration configuration, IHttpClientFactory clients,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? instructions = null)
     {
         var model = configuration["AiCoach:Model"];
         if (string.IsNullOrWhiteSpace(model)) model = "gpt-4o-mini";
@@ -89,7 +89,7 @@ public static class AiCoachExplanation
             model,
             store = false,
             max_output_tokens = 230,
-            instructions = "You are an optional task-planning coach. Write 2-4 concise plain-text sentences based ONLY on the provided aggregated facts. Explain the selected bottleneck and suggest one practical, healthy next action. Do not invent task names, deadlines, personal characteristics, activity dates or project details. Do not make edits. This is not a judgment of productivity. No links or markdown.",
+            instructions = instructions ?? "You are an optional task-planning coach. Write 2-4 concise plain-text sentences based ONLY on the provided aggregated facts. Explain the selected bottleneck and suggest one practical, healthy next action. Do not invent task names, deadlines, personal characteristics, activity dates or project details. Do not make edits. This is not a judgment of productivity. No links or markdown.",
             input = evidence
         };
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/responses");

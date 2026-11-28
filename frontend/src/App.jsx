@@ -9,6 +9,7 @@ import MobileBottomNav from "./components/dashboard/MobileBottomNav.jsx";
 import CommandPalette from "./components/dashboard/CommandPalette.jsx";
 import DashboardOverview from "./components/dashboard/DashboardOverview.jsx";
 import ProductivityInsights from "./components/dashboard/ProductivityInsights.jsx";
+import WeeklyReview from "./components/dashboard/WeeklyReview.jsx";
 import AiToolHub from "./components/dashboard/AiToolHub.jsx";
 import { useCompletionHistory } from "./hooks/useCompletionHistory.js";
 import MomentumCard from "./components/dashboard/MomentumCard.jsx";
@@ -452,6 +453,7 @@ function LiveApp({ onDemo }) {
               <span className="home-discover-chevron" aria-hidden="true">{showMoreInsights ? "−" : "+"}</span>
             </button>
             {showMoreInsights && <div id="home-more-insights">
+              <WeeklyReview key={token} token={token} onUnauthorized={handleUnauthorized} aiCooldown={aiCooldown} />
               <ProgressionCard tasks={visibleTasks} projects={projects.status === "ready" ? projects.projects : []}
                 token={token} onUnauthorized={handleUnauthorized} />
               <ProductivityInsights tasks={visibleTasks} token={token} history={history} refreshHistory={refreshHistory}

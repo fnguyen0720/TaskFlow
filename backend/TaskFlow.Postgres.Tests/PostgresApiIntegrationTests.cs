@@ -34,6 +34,24 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
     }
 
     [Fact]
+    public async Task WeeklyReviewReturnsRecordedCompletionsFromPostgres()
+    {
+        using var owner = await _factory.AuthenticatedClientAsync();
+        using var created = await owner.PostAsJsonAsync("/api/tasks", new { title = "Weekly review fixture", priority = "High" });
+        created.EnsureSuccessStatusCode();
+        var id = (await JsonAsync(created)).GetProperty("id").GetInt32();
+        using var completed = await owner.PutAsync($"/api/tasks/{id}", null);
+        completed.EnsureSuccessStatusCode();
+        using var response = await owner.GetAsync("/api/analytics/weekly-review");
+        response.EnsureSuccessStatusCode();
+        var summary = (await JsonAsync(response)).GetProperty("summary");
+        Assert.Equal(1, summary.GetProperty("completions").GetInt32());
+        Assert.Equal(0, summary.GetProperty("previousCompletions").GetInt32());
+        var item = Assert.Single(summary.GetProperty("recentCompletions").EnumerateArray());
+        Assert.Equal("Weekly review fixture", item.GetProperty("title").GetString());
+    }
+
+    [Fact]
     public async Task CopilotMemoryUpsertAndClearAreScopedToTheSignedInAccount()
     {
         using var owner = await _factory.AuthenticatedClientAsync();

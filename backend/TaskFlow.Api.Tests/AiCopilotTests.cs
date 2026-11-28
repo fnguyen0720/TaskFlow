@@ -394,4 +394,70 @@ public class AiCopilotTests
         Assert.StartsWith("2026-12-04", updated.GetProperty("dueDate").GetString());
         Assert.Equal("Medium", rows.Single(task => task.GetProperty("id").GetInt32() == second).GetProperty("priority").GetString());
     }
+
+    [Fact]
+    public async Task WeeklyReviewUsesAccountScopedRecordedEventsAndConsentedAggregateEvidence()
+    {
+        using var provider = new CapturingProvider();
+        await using var factory = new EnabledFactory(provider);
+        await factory.InitializeDatabaseAsync();
+        using var owner = factory.CreateClient();
+        using var outsider = factory.CreateClient();
+        const string endpoint = "/api/analytics/weekly-review";
+        using (var anonymous = await owner.GetAsync(endpoint))
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        await LoginAccount(owner, "weekly-owner@example.test");
+        await LoginAccount(outsider, "weekly-other@example.test");
+        var today = DateTime.UtcNow.Date;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TaskDbContext>();
+            var id = (await db.Users.SingleAsync(u => u.Email == "weekly-owner@example.test")).Id;
+            var other = (await db.Users.SingleAsync(u => u.Email == "weekly-other@example.test")).Id;
+            var task = new TaskItem { UserId = id, Title = "PRIVATE_WEEKLY_TITLE", DueDate = today.AddDays(-1) };
+            var blocked = new TaskItem { UserId = id, Title = "Blocked", DueDate = today.AddDays(7) };
+            var foreign = new TaskItem { UserId = other, Title = "Other task", DueDate = today.AddDays(-2) };
+            db.Tasks.AddRange(task, blocked, foreign);
+            await db.SaveChangesAsync();
+            db.TaskDependencies.Add(new TaskDependency { TaskId = blocked.Id, DependsOnTaskId = task.Id });
+            db.TaskActivities.AddRange(
+                new TaskActivity { UserId = id, TaskId = task.Id, Kind = "completed", OccurredAt = today.AddDays(-6) },
+                new TaskActivity { UserId = id, TaskId = task.Id, Kind = "reopened", OccurredAt = today },
+                new TaskActivity { UserId = id, TaskId = task.Id, Kind = "completed", OccurredAt = today.AddDays(-7) },
+                new TaskActivity { UserId = id, TaskId = task.Id, Kind = "completed", OccurredAt = today.AddDays(-14) },
+                new TaskActivity { UserId = other, TaskId = foreign.Id, Kind = "completed", OccurredAt = today });
+            await db.SaveChangesAsync();
+        }
+
+        async Task<JsonElement> Summary(HttpClient client)
+        {
+            using var result = await client.GetAsync(endpoint);
+            result.EnsureSuccessStatusCode();
+            Assert.True(result.Headers.CacheControl?.NoStore);
+            return (await result.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("summary");
+        }
+
+        var summary = await Summary(owner);
+        Assert.Equal(1, summary.GetProperty("completions").GetInt32());
+        Assert.Equal(1, summary.GetProperty("previousCompletions").GetInt32());
+        Assert.Equal(1, summary.GetProperty("reopenings").GetInt32());
+        Assert.Equal(1, summary.GetProperty("activeDays").GetInt32());
+        Assert.Equal(1, summary.GetProperty("blocked").GetInt32());
+        Assert.Equal(1, summary.GetProperty("overdue").GetInt32());
+        Assert.Equal(1, summary.GetProperty("dueNextSevenDays").GetInt32());
+        var completion = Assert.Single(summary.GetProperty("recentCompletions").EnumerateArray());
+        Assert.Equal("PRIVATE_WEEKLY_TITLE", completion.GetProperty("title").GetString());
+        var isolated = await Summary(outsider);
+        Assert.Equal(0, isolated.GetProperty("blocked").GetInt32());
+        Assert.DoesNotContain("PRIVATE_WEEKLY_TITLE", isolated.GetRawText());
+        using (var denied = await owner.PostAsJsonAsync(endpoint + "/focus", new { consent = false }))
+            Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
+        Assert.Empty(provider.Payloads);
+        using var generated = await owner.PostAsJsonAsync(endpoint + "/focus", new { consent = true });
+        generated.EnsureSuccessStatusCode();
+        var payload = Assert.Single(provider.Payloads);
+        Assert.Contains("Currently blocked tasks: 1", payload);
+        Assert.DoesNotContain("PRIVATE_WEEKLY_TITLE", payload);
+        Assert.DoesNotContain("weekly-owner@example.test", payload);
+    }
 }
