@@ -2317,3 +2317,17 @@ html, body, #root {
 .copilot-approval button:disabled {
   opacity: .6;
 }
+
+.copilot-workspace ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.copilot-workspace li {
+  padding: 4px 8px;
+  border: 1px solid #494363;
+  border-radius: 8px;
+}

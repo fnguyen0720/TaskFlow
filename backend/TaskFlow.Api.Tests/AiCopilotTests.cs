@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 
 namespace TaskFlow.Api.Tests;
 
@@ -139,6 +140,65 @@ public class AiCopilotTests
         using var limited = await alice.PostAsJsonAsync("/api/ai/copilot", new { consent = true, messages });
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.Equal(4, handler.Payloads.Count);
+    }
+
+    [Fact]
+    public async Task WorkspaceCountsIncludeTasksOutsideShortlistAndExcludeOtherAccounts()
+    {
+        using var provider = new CapturingProvider();
+        await using var factory = new EnabledFactory(provider);
+        await factory.InitializeDatabaseAsync();
+        using var owner = factory.CreateClient();
+        using var outsider = factory.CreateClient();
+        const string email = "workspace-owner@example.test";
+        await LoginAccount(owner, email);
+        await LoginAccount(outsider, "workspace-outsider@example.test");
+        var today = DateTime.UtcNow.Date;
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TaskDbContext>();
+            var userId = (await db.Users.SingleAsync(u => u.Email == email)).Id;
+            var otherId = (await db.Users.SingleAsync(u => u.Email == "workspace-outsider@example.test")).Id;
+            var overdue = new TaskItem { UserId = userId, Title = "Overdue", DueDate = today.AddDays(-1), Priority = "High" };
+            var todayTask = new TaskItem { UserId = userId, Title = "Today", DueDate = today };
+            var lastDay = new TaskItem { UserId = userId, Title = "Edge of week", DueDate = today.AddDays(7) };
+            var beyond = new TaskItem { UserId = userId, Title = "Beyond", DueDate = today.AddDays(8) };
+            var completed = new TaskItem { UserId = userId, Title = "Completed", DueDate = today, Completed = true };
+            var foreign = new TaskItem { UserId = otherId, Title = "PRIVATE_MARKER", DueDate = today.AddDays(-1), Priority = "High" };
+            db.Tasks.AddRange(overdue, todayTask, lastDay, beyond, completed, foreign);
+            db.Tasks.AddRange(Enumerable.Range(1, 15).Select(i => new TaskItem
+            {
+                UserId = userId, Title = $"Unscheduled {i}", Notes = "PRIVATE_NOTE"
+            }));
+            await db.SaveChangesAsync();
+            db.TaskDependencies.AddRange(
+                new TaskDependency { TaskId = todayTask.Id, DependsOnTaskId = overdue.Id },
+                new TaskDependency { TaskId = todayTask.Id, DependsOnTaskId = lastDay.Id },
+                new TaskDependency { TaskId = beyond.Id, DependsOnTaskId = completed.Id });
+            await db.SaveChangesAsync();
+        }
+
+        using var reply = await owner.PostAsJsonAsync("/api/ai/copilot",
+            new { consent = true, messages = new[] { new { role = "user", text = "How much work is due?" } } });
+        reply.EnsureSuccessStatusCode();
+        var workspace = (await reply.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("workspace");
+        var expected = new Dictionary<string, int>
+        {
+            ["open"] = 19, ["overdue"] = 1, ["dueToday"] = 1, ["dueNextSevenDays"] = 1,
+            ["highPriority"] = 1, ["blocked"] = 1, ["unscheduled"] = 15,
+        };
+        var payload = Assert.Single(provider.Payloads);
+        using var outer = JsonDocument.Parse(payload);
+        using var input = JsonDocument.Parse(outer.RootElement.GetProperty("input").GetString()!);
+        Assert.Equal(15, input.RootElement.GetProperty("tasks").GetArrayLength());
+        foreach (var (key, value) in expected)
+        {
+            Assert.Equal(value, workspace.GetProperty(key).GetInt32());
+            Assert.Equal(value, input.RootElement.GetProperty("workspace").GetProperty(key).GetInt32());
+        }
+        Assert.DoesNotContain("PRIVATE_MARKER", payload);
+        Assert.DoesNotContain("PRIVATE_NOTE", payload);
     }
 
     [Fact]

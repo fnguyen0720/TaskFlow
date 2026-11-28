@@ -1036,17 +1036,19 @@ app.MapPost("/api/ai/copilot", async (
     if (!AiTaskBreakdown.IsEnabled(configuration))
         return Results.Problem("AI Copilot is not configured.", statusCode: 503);
     var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    var tasks = await db.Tasks.AsNoTracking()
-        .Where(t => t.UserId == userId && !t.Completed)
-        .OrderBy(t => t.DueDate == null).ThenBy(t => t.DueDate)
+    var openTasks = db.Tasks.AsNoTracking().Where(t => t.UserId == userId && !t.Completed);
+    var tasks = await openTasks.OrderBy(t => t.DueDate == null).ThenBy(t => t.DueDate)
         .ThenBy(t => t.Priority == "High" ? 0 : t.Priority == "Medium" ? 1 : 2)
         .ThenBy(t => t.Id).Take(15).ToListAsync(context.RequestAborted);
     try {
+        var todayUtc = DateTime.UtcNow.Date;
+        var workspace = await CopilotWorkspace.ReadAsync(openTasks, db.TaskDependencies.AsNoTracking(),
+            todayUtc, context.RequestAborted);
         var candidates = AiDailyFocus.SelectCandidates(tasks);
         var answer = await AiCopilot.GenerateAsync(request, candidates,
-            configuration, clients, context.RequestAborted);
+            workspace, todayUtc, configuration, clients, context.RequestAborted);
         return answer is null ? Results.Problem("Copilot could not generate a reply.", statusCode: 502)
-            : Results.Ok(new { answer.Reply, Action = CopilotActions.Propose(answer.Action, candidates, tasks, userId, protection) });
+            : Results.Ok(new { answer.Reply, Workspace = workspace, Action = CopilotActions.Propose(answer.Action, candidates, tasks, userId, protection) });
     }
     catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { throw; }
     catch (Exception) { return Results.Problem("Copilot could not generate a reply.", statusCode: 502); }
