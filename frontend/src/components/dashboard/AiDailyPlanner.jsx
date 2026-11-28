@@ -6,7 +6,7 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
 
 // Separate, opt-in, read-only workflow. Never writes task records or sends
 // task details until the user confirms the exact scope in the checkbox.
-export default function AiDailyPlanner({ token, tasks, onUnauthorized, onOpenTask, aiCooldown, embedded = false, active = false }) {
+export default function AiDailyPlanner({ token, tasks, tasksReady = true, onUnauthorized, onOpenTask, aiCooldown, embedded = false, active = false }) {
   const [locallyOpen, setOpen] = useState(false);
   const open = embedded ? active : locallyOpen;
   const [availability, setAvailability] = useState("idle");
@@ -41,11 +41,17 @@ export default function AiDailyPlanner({ token, tasks, onUnauthorized, onOpenTas
   useEffect(() => () => activeRequest.current?.abort(), []);
 
   const count = tasks.filter(task => !task.completed).length;
-  const visiblePicks = picks?.filter(item => tasks.some(task =>
-    task.id === item.taskId && !task.completed)) ?? null;
+  const currentTasks = new Map(tasks.map(task => [task.id, task]));
+  const visiblePicks = picks?.flatMap(item => {
+    const task = currentTasks.get(item.taskId);
+    return task && !task.completed ? [{ item, task }] : [];
+  }) ?? [];
+  const completed = picks?.filter(item => currentTasks.get(item.taskId)?.completed === true).length ?? 0;
+  const unavailable = (picks?.length ?? 0) - visiblePicks.length - completed;
+  const hasPlan = Boolean(picks?.length);
 
   async function generate() {
-    if (!consent || availability !== "ready" || loading || count === 0 || aiCooldown.remainingSeconds > 0) return;
+    if (!tasksReady || !consent || availability !== "ready" || loading || count === 0 || aiCooldown.remainingSeconds > 0) return;
     activeRequest.current?.abort();
     const controller = new AbortController();
     activeRequest.current = controller;
@@ -103,34 +109,40 @@ export default function AiDailyPlanner({ token, tasks, onUnauthorized, onOpenTas
           <span>I agree to send up to 15 unfinished task titles, priorities and due dates to OpenAI. No notes or account details are sent.</span>
         </label>
         <button className="ai-daily-generate" type="button"
-          disabled={!consent || loading || count === 0 || aiCooldown.remainingSeconds > 0} onClick={generate}>
+          disabled={!tasksReady || !consent || loading || count === 0 || aiCooldown.remainingSeconds > 0} onClick={generate}>
           {loading ? "Finding your focus…" :
-            aiCooldown.remainingSeconds > 0 ? "AI cooldown active" : "Suggest today's priorities"}
+            aiCooldown.remainingSeconds > 0 ? "AI cooldown active" :
+            hasPlan ? "Refresh priorities" : "Suggest today's priorities"}
         </button>
         {aiCooldown.remainingSeconds > 0 && <p className="ai-cooldown-notice" role="status">
           AI requests are paused. Estimated retry in <strong>{formatCooldown(aiCooldown.remainingSeconds)}</strong>.
         </p>}
         {loading && <p role="status">Generating suggestions. No tasks are being changed.</p>}
         {message && !loading && <p role={picks !== null ? "status" : "alert"}>{message}</p>}
-        {visiblePicks && visiblePicks.length > 0 && <div className="ai-daily-results">
+        {hasPlan && <div className="ai-daily-results">
           <h3>Your suggested focus</h3>
           <p>Advisory only · Choose what to tackle first</p>
-          <ol>
-            {visiblePicks.map(item => <li key={item.taskId}>
-              <button type="button" onClick={() => onOpenTask(item.taskId)}>
-                <span className="ai-daily-result-title">{item.title}</span>
-                <span className="ai-daily-result-reason">{item.reason}</span>
-                <span className="ai-daily-result-meta">{item.priority}{item.dueDate ? " · Due " + item.dueDate : ""}</span>
-              </button>
-            </li>)}
-          </ol>
-          <button type="button" className="ai-daily-reset"
+          {!tasksReady ? <p role="status">Waiting for the latest task list.</p> : <>
+            <div className="ai-plan-progress" role="status">
+              <strong>{completed} of {picks.length} complete</strong>
+              {unavailable > 0 && <span>{unavailable} unavailable</span>}
+              <progress aria-label="Daily plan progress" max={picks.length} value={completed} />
+            </div>
+            {visiblePicks.length > 0 ? <ol>
+              {visiblePicks.map(({ item, task }) => <li key={item.taskId}>
+                <button type="button" onClick={() => onOpenTask(item.taskId)}>
+                  <span className="ai-daily-result-title">{task.title}</span>
+                  <span className="ai-daily-result-reason">{item.reason}</span>
+                  <span className="ai-daily-result-meta">{task.priority}{typeof task.dueDate === "string" && task.dueDate ? " · Due " + task.dueDate.slice(0, 10) : ""}</span>
+                </button>
+              </li>)}
+            </ol> : <p>{completed === picks.length ? "Daily plan complete." : "No remaining tasks from this plan."}</p>}
+          </>}
+          <button type="button" className="ai-daily-reset" disabled={loading}
             onClick={() => { setPicks(null); setMessage(""); setConsent(false); }}>
             Start over
           </button>
         </div>}
-        {picks && picks.length > 0 && visiblePicks?.length === 0 &&
-          <p role="status">These tasks are no longer open. Generate a new plan if needed.</p>}
       </>}
     </div>}
   </section>;

@@ -2374,3 +2374,19 @@ html, body, #root {
   outline: 2px solid #c4aeff;
   outline-offset: 2px;
 }
+
+.ai-plan-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 8px 0 12px;
+  font-size: 13px;
+}
+
+.ai-plan-progress progress {
+  flex-basis: 100%;
+  width: 100%;
+  height: 8px;
+  accent-color: #a28cec;
+}
