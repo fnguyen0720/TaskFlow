@@ -21,11 +21,16 @@ test("dashboard sections reorder, hide, persist and reset without changing tasks
   await expect(page.getByRole("region", { name: "Productivity momentum" })).toHaveCount(0);
   const other = await context.newPage();
   await installMockApi(other, { accountEmail: "second@example.com" });
-  await other.goto("/");
+  await page.getByRole("button", { name: /Log out/ }).click();
+  await expect(page.getByRole("button", { name: "Sign In" })).toBeEnabled();
+  await signIn(other);
   await expect(other.getByRole("button", { name: "Workspace settings" })).toBeEnabled();
   await expect(other.getByRole("region", { name: "Productivity momentum" })).toBeVisible();
   await expect(other.locator('[data-dashboard-section]').first()).toHaveAttribute("data-dashboard-section", "overview");
+  await other.getByRole("button", { name: /Log out/ }).click();
+  await expect(other.getByRole("button", { name: "Sign In" })).toBeEnabled();
   await other.close();
+  await signIn(page);
   await settings.click();
   await dialog.getByRole("button", { name: "Reset dashboard layout" }).click();
   await dialog.getByRole("button", { name: "Save preferences" }).click();

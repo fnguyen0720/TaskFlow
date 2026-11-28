@@ -51,6 +51,7 @@ function LiveApp({ onDemo }) {
 
   const {
     token, authMode, authEmail, setAuthEmail, authPassword, setAuthPassword,
+    rememberMe, setRememberMe, retrySession, retryLogout,
     authLoading, authError, sessionNotice, logout: clearAuth, handleAuth, switchAuthMode,
   } = useAuth();
   const handleUnauthorized = (requestToken) => clearAuth("expired", requestToken);
@@ -376,7 +377,13 @@ function LiveApp({ onDemo }) {
           required
         />
 
-        <button type="submit" disabled={authLoading}>
+        {authMode === "login" && <label className="auth-remember">
+          <input type="checkbox" checked={rememberMe} onChange={event => setRememberMe(event.target.checked)} />
+          Remember me for 30 days
+        </label>}
+        {retrySession && <button type="button" onClick={retrySession}>Restore session</button>}
+        {retryLogout && <button type="button" disabled={authLoading} onClick={retryLogout}>Finish signing out</button>}
+        <button type="submit" disabled={authLoading || Boolean(retryLogout)}>
           {authLoading
             ? "Please wait..."
             : authMode === "login"

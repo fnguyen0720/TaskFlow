@@ -241,6 +241,10 @@ npm run dev
 
 Open the URL printed by Vite. Match the frontend API base URL and backend CORS allowed origins to your local setup. Vercel preview origins must be explicitly permitted by the API when testing end to end.
 
+Browser sign-in uses the same-origin `/browser-session` proxy in Vite and Vercel. The API issues short-lived access tokens and keeps the renewal credential in an HttpOnly cookie. Selecting **Remember me for 30 days** persists that cookie for up to 30 days. Other sign-ins use a browser-session cookie and a one-day server limit. Signing out revokes that browser session on the API.
+
+Render uses PostgreSQL for session records and the ASP.NET Data Protection key ring. Startup creates the key-ring table if needed, so the database role must have permission to create it. Treat its contents as credentials and retain the table across redeploys and database restores. Existing browser sessions established before this release need to sign in once to use the new session flow.
+
 ## Test and verify
 
 ```bash

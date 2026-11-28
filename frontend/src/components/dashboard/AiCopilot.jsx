@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useRef, useState } from "react";
 import { formatCooldown } from "../../hooks/useAiCooldown.js";
 
@@ -53,7 +54,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
     if (!active) return;
     const controller = new AbortController();
     setAvailability("loading");
-    fetch(API + "/api/ai/plans/capabilities", { headers: { Authorization: "Bearer " + token }, signal: controller.signal })
+    fetchForSession(API + "/api/ai/plans/capabilities", { headers: { Authorization: "Bearer " + token }, signal: controller.signal })
       .then(async response => {
         if (controller.signal.aborted) return null;
         if (response.status === 401) { unauthorized.current?.(token); return null; }
@@ -81,7 +82,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
     setPending(text);
     setError("");
     try {
-      const response = await fetch(API + "/api/ai/copilot", {
+      const response = await fetchForSession(API + "/api/ai/copilot", {
         method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
         body: JSON.stringify({ consent: true, messages: outgoing }), signal: controller.signal
       });

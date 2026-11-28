@@ -1,3 +1,5 @@
+import { fetchForSession } from "./browserSession.js";
+
 // Deliberately tiny, data-minimal diagnostics. Never send Error.message,
 // stack traces, URLs, query parameters, user/task data, tokens or cookies.
 const API_BASE = import.meta.env?.VITE_API_URL || "http://localhost:5143";
@@ -42,7 +44,7 @@ export async function fetchWithDiagnostics(url, options = {}, area = "tasks") {
   const headers = new Headers(options.headers || {});
   headers.set("X-Request-ID", correlationId);
   try {
-    const response = await fetch(url, { ...options, headers });
+    const response = await fetchForSession(url, { ...options, headers });
     if (response.status >= 500) {
       const serverId = response.headers.get("X-Request-ID");
       reportDiagnostic("api_failure", area,

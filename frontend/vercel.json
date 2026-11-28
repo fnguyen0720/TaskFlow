@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/browser-session/:action", "destination": "https://taskflow-k63f.onrender.com/browser-session/:action" }
+  ]
+}

@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useRef, useState } from "react";
 import { formatCooldown } from "../../hooks/useAiCooldown.js";
 
@@ -26,7 +27,7 @@ export default function AiTaskPlanner({ token, projects, onUnauthorized, onTasks
     if (!open) return;
     const abort = new AbortController();
     setAvailable("loading");
-    fetch(API + "/api/ai/plans/capabilities", {
+    fetchForSession(API + "/api/ai/plans/capabilities", {
       headers: { Authorization: "Bearer " + token }, signal: abort.signal
     }).then(async response => {
       if (response.status === 401) { onUnauthorized(token); return null; }
@@ -90,7 +91,7 @@ export default function AiTaskPlanner({ token, projects, onUnauthorized, onTasks
     setMessage("");
     setBusy("generate");
     try {
-      const response = await fetch(API + "/api/ai/plans/generate", {
+      const response = await fetchForSession(API + "/api/ai/plans/generate", {
         method: "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
         signal: abort.signal, body: JSON.stringify({ goal: goal.trim(), consent: true })
@@ -127,7 +128,7 @@ export default function AiTaskPlanner({ token, projects, onUnauthorized, onTasks
     setBusy("commit");
     setMessage("");
     try {
-      const response = await fetch(API + "/api/ai/plans/commit", {
+      const response = await fetchForSession(API + "/api/ai/plans/commit", {
         method: "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
         signal: abort.signal,

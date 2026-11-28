@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
@@ -29,7 +30,7 @@ export default function ProductivityInsights({ tasks, token, onUnauthorized, onO
     if (!expanded || !token) return;
     const controller = new AbortController();
     setBottlenecks({ status: "loading", token, data: null });
-    fetch(`${API}/api/analytics/bottlenecks`, {
+    fetchForSession(`${API}/api/analytics/bottlenecks`, {
       headers: { Authorization: `Bearer ${token}` }, signal: controller.signal
     }).then(async response => {
       if (response.status === 401) { unauthorizedRef.current?.(token); return null; }

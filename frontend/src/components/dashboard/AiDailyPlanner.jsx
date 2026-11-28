@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useRef, useState } from "react";
 import { formatCooldown } from "../../hooks/useAiCooldown.js";
 
@@ -21,7 +22,7 @@ export default function AiDailyPlanner({ token, tasks, onUnauthorized, onOpenTas
     if (!open) return;
     const abort = new AbortController();
     setAvailability("loading");
-    fetch(API + "/api/ai/plans/capabilities", {
+    fetchForSession(API + "/api/ai/plans/capabilities", {
       headers: { Authorization: "Bearer " + token },
       signal: abort.signal
     }).then(async response => {
@@ -52,7 +53,7 @@ export default function AiDailyPlanner({ token, tasks, onUnauthorized, onOpenTas
     // Preserve the last recommended tasks if a refresh fails or is limited.
     setMessage("");
     try {
-      const response = await fetch(API + "/api/ai/daily-focus", {
+      const response = await fetchForSession(API + "/api/ai/daily-focus", {
         method: "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
         body: JSON.stringify({ consent: true }),

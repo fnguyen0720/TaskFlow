@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useRef, useState } from "react";
 import { formatDateForInput } from "../../utils/taskUtils.js";
 import { buildScheduleOverview } from "../../utils/aiScheduleOverview.js";
@@ -34,7 +35,7 @@ export default function AiSmartScheduler({ token, tasks, onUnauthorized, onOpenT
     if (!open) return;
     const abort = new AbortController();
     setAvailable("loading");
-    fetch(API + "/api/ai/plans/capabilities", {
+    fetchForSession(API + "/api/ai/plans/capabilities", {
       headers: { Authorization: "Bearer " + token }, signal: abort.signal
     }).then(async response => {
       if (response.status === 401) { unauthorized.current(token); return null; }
@@ -72,7 +73,7 @@ export default function AiSmartScheduler({ token, tasks, onUnauthorized, onOpenT
     // A 429 must never discard the user's locally edited work dates.
     setError("");
     try {
-      const response = await fetch(API + "/api/ai/smart-schedule", {
+      const response = await fetchForSession(API + "/api/ai/smart-schedule", {
         method: "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
         body: JSON.stringify({ consent: true, today, dailyCapacity: capacity }),

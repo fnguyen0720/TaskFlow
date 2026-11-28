@@ -2261,3 +2261,16 @@ html, body, #root {
 .copilot-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:640px){.copilot{padding:9px}.copilot-turn{max-width:95%;padding:10px}.copilot-form textarea{font-size:16px}.copilot-keyboard{display:none}}
 @media(max-width:360px){.ai-hub-choices{grid-template-columns:minmax(0,1fr)}}
+
+.auth-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #efeff7;
+  font-size: 12px;
+}
+.auth-form .auth-remember input {
+  width: 16px;
+  height: 16px;
+  accent-color: #7969ed;
+}

@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
@@ -16,7 +17,7 @@ export default function ProgressionCard({ tasks, projects = [], token, onUnautho
   useEffect(() => {
     const controller = new AbortController();
     setState({ token, status: "loading", data: null });
-    fetch(`${API}/api/analytics/progression`, {
+    fetchForSession(`${API}/api/analytics/progression`, {
       headers: { Authorization: `Bearer ${token}` }, signal: controller.signal
     }).then(async response => {
       if (response.status === 401) { unauthorizedRef.current?.(token); return null; }

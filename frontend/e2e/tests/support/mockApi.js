@@ -1,6 +1,6 @@
 // An isolated in-browser HTTP stand-in for the TaskFlow API.
 // No tests below send requests to production Render or create real users.
-export async function installMockApi(page, { initialTasks = [], initialProjects = [], failTaskReads = 0, failTaskEdits = 0, failTaskCreates = 0, failTaskToggles = 0, failTaskDetails = 0, invalidTaskReads = 0, emptyTaskReads = 0, unauthorizedTaskReads = 0, initialActivities = [], failCompletionHistory = false, bottleneckReport = null, failBottleneckReads = false, aiCoachEnabled = false, failAiCoach = false, aiPlannerEnabled = false, aiPlanSuggestions = null, aiScheduleLimitAfter = null, aiRetryAfterSeconds = 0, failLoginAttempts = 0, accountEmail = "tester@example.com", failAccountReads = 0 } = {}) {
+export async function installMockApi(page, { initialTasks = [], initialProjects = [], failTaskReads = 0, failTaskEdits = 0, failTaskCreates = 0, failTaskToggles = 0, failTaskDetails = 0, invalidTaskReads = 0, emptyTaskReads = 0, unauthorizedTaskReads = 0, expiredSession = false, initialActivities = [], failCompletionHistory = false, bottleneckReport = null, failBottleneckReads = false, aiCoachEnabled = false, failAiCoach = false, aiPlannerEnabled = false, aiPlanSuggestions = null, aiScheduleLimitAfter = null, aiRetryAfterSeconds = 0, failLoginAttempts = 0, accountEmail = "tester@example.com", failAccountReads = 0 } = {}) {
   let remainingFailedReads = failTaskReads;
   let remainingUnauthorizedReads = unauthorizedTaskReads;
   let remainingFailedLogins = failLoginAttempts;
@@ -47,7 +47,9 @@ export async function installMockApi(page, { initialTasks = [], initialProjects 
   const calls = [];
   let scheduleRequests = 0;
 
-  await page.route("**/mock-api/**", async route => {
+  let signedIn = false;
+  const session = { sessionId: crypto.randomUUID(), accessToken: "e2e-isolated-token", expiresIn: 3600 };
+  await page.route(/\/(mock-api|browser-session)\//, async route => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname.replace("/mock-api", "");
     const method = request.method();
@@ -62,12 +64,20 @@ export async function installMockApi(page, { initialTasks = [], initialProjects 
     });
 
     if (pathname === "/register" && method === "POST") return respond(200, {});
-    if (pathname === "/login" && method === "POST") {
+    if (pathname === "/browser-session/login" && method === "POST") {
       if (remainingFailedLogins > 0) { remainingFailedLogins--; return respond(503, { title: "Unavailable" }); }
       if (body.email !== "tester@example.com" || body.password !== "ValidPassword123!") {
         return respond(401, { title: "Unauthorized", status: 401 });
       }
-      return respond(200, { accessToken: "e2e-isolated-token", tokenType: "Bearer", expiresIn: 3600 });
+      signedIn = true;
+      return respond(200, session);
+    }
+    if (pathname === "/browser-session/refresh" && method === "POST") {
+      return signedIn && !expiredSession ? respond(200, session) : respond(401, {});
+    }
+    if (pathname === "/browser-session/logout" && method === "POST") {
+      signedIn = false;
+      return respond(200, {});
     }
 
     if (pathname === "/api/account/me" && method === "GET") {
