@@ -1049,7 +1049,8 @@ app.MapPost("/api/ai/copilot", async (
         var answer = await AiCopilot.GenerateAsync(request, candidates,
             workspace, memory, todayUtc, configuration, clients, context.RequestAborted);
         return answer is null ? Results.Problem("Copilot could not generate a reply.", statusCode: 502)
-            : Results.Ok(new { answer.Reply, Workspace = workspace, Action = CopilotActions.Propose(answer.Action, candidates, tasks, userId, protection) });
+            : Results.Ok(new { answer.Reply, Workspace = workspace, Action = answer.Actions is null ? CopilotActions.Propose(answer.Action, candidates, tasks, userId, protection) : null,
+                Batch = answer.Action is null ? CopilotActions.ProposeBatch(answer.Actions, candidates, tasks, userId, protection) : null });
     }
     catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { throw; }
     catch (Exception) { return Results.Problem("Copilot could not generate a reply.", statusCode: 502); }
@@ -1058,6 +1059,7 @@ app.MapPost("/api/ai/copilot", async (
 app.MapCopilotMemory();
 
 app.MapPost("/api/ai/copilot/actions/apply", CopilotActions.ApplyAsync).RequireAuthorization();
+app.MapPost("/api/ai/copilot/actions/batch", CopilotActions.ApplyBatchAsync).RequireAuthorization();
 
 app.MapPost("/api/ai/daily-focus", async (
     AiDailyFocus.Request request, ClaimsPrincipal user, TaskDbContext db,

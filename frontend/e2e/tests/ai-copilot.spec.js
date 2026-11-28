@@ -132,3 +132,35 @@ test("Copilot memory saves explicit preferences, reloads, and clears", async ({ 
   await expect(form.getByRole("button", { name: "Save preferences" })).toBeDisabled();
   expect(calls).toEqual(["GET", "PUT", "GET", "DELETE"]);
 });
+
+test("Copilot batch preview sends only selected and edited changes", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await installMockApi(page, { aiPlannerEnabled: true });
+  const requests = [];
+  await page.route("**/api/ai/copilot", route => route.fulfill({ json: {
+    reply: "Review the proposed changes.",
+    batch: { token: "batch-preview", changes: [
+      { kind: "reschedule", taskTitle: "Learn AWS", dueDate: "2026-12-04" },
+      { kind: "priority", taskTitle: "Review résumé", priority: "High", currentPriority: "Medium" },
+    ] },
+  } }));
+  await page.route("**/api/ai/copilot/actions/batch", async route => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ json: { alreadyApplied: false } });
+  });
+  await signIn(page);
+  await page.getByRole("button", { name: /Ask Copilot/ }).click();
+  const chat = page.getByRole("region", { name: "AI Productivity Copilot" });
+  await chat.getByRole("checkbox").check();
+  await chat.getByRole("textbox", { name: "Ask a question" }).fill("Move Learn AWS to Friday and raise the résumé priority.");
+  await chat.getByRole("button", { name: "Send question" }).click();
+  const preview = chat.getByRole("form", { name: "Review task changes" });
+  await preview.getByRole("checkbox", { name: /Review résumé/ }).uncheck();
+  await preview.getByLabel("Due date").fill("2026-12-06");
+  expect(requests).toHaveLength(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await preview.getByRole("button", { name: "Confirm selected changes (1)" }).click();
+  await expect(chat.getByText("Selected changes applied.")).toBeVisible();
+  expect(requests).toEqual([{ confirm: true, token: "batch-preview",
+    changes: [{ index: 0, priority: null, dueDate: "2026-12-06" }] }]);
+});

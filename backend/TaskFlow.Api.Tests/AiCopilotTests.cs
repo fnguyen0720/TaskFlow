@@ -52,6 +52,7 @@ public class AiCopilotTests
     {
         public List<string> Payloads { get; } = new();
         public object? Action { get; set; }
+        public object? Actions { get; set; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Assert.Equal("https://api.openai.com/v1/responses", request.RequestUri!.ToString());
@@ -59,7 +60,7 @@ public class AiCopilotTests
             Payloads.Add(await request.Content!.ReadAsStringAsync(ct));
             return new HttpResponseMessage(HttpStatusCode.OK) {
                 Content = JsonContent.Create(new { output = new[] { new { content = new[] {
-                    new { type = "output_text", text = JsonSerializer.Serialize(new { reply = "Consider your deadline.", action = Action }) }
+                    new { type = "output_text", text = JsonSerializer.Serialize(new { reply = "Consider your deadline.", action = Action, actions = Actions }) }
                 } } } })
             };
         }
@@ -331,5 +332,66 @@ public class AiCopilotTests
         Assert.Equal("High", task.GetProperty("priority").GetString());
         Assert.Equal("Work", task.GetProperty("category").GetString());
         Assert.StartsWith("2026-12-10", task.GetProperty("dueDate").GetString());
+    }
+
+    [Fact]
+    public async Task BatchIsOwnerScopedAtomicAndCanApplyOnlyTheSelectedChanges()
+    {
+        using var provider = new CapturingProvider {
+            Actions = new object[] {
+                new { kind = "priority", taskRef = 1, priority = "High" },
+                new { kind = "reschedule", taskRef = 1, dueDate = "2026-12-01" },
+                new { kind = "priority", taskRef = 2, priority = "High" }
+            }
+        };
+        await using var factory = new EnabledFactory(provider);
+        await factory.InitializeDatabaseAsync();
+        using var owner = factory.CreateClient();
+        using var other = factory.CreateClient();
+        await LoginAccount(owner, "batch-owner@example.test");
+        await LoginAccount(other, "batch-other@example.test");
+
+        async Task<int> Create(string title)
+        {
+            using var created = await owner.PostAsJsonAsync("/api/tasks", new { title, priority = "Medium" });
+            created.EnsureSuccessStatusCode();
+            return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        }
+        var first = await Create("First");
+        var second = await Create("Second");
+        using var proposed = await owner.PostAsJsonAsync("/api/ai/copilot",
+            new { consent = true, messages = new[] { new { role = "user", text = "Change both tasks." } } });
+        proposed.EnsureSuccessStatusCode();
+        var batch = (await proposed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("batch");
+        Assert.Equal(3, batch.GetProperty("changes").GetArrayLength());
+        var token = batch.GetProperty("token").GetString();
+        const string endpoint = "/api/ai/copilot/actions/batch";
+        var priority = new { index = 0, priority = "Low" };
+        var date = new { index = 1, dueDate = "2026-12-04" };
+        var stalePriority = new { index = 2, priority = "High" };
+        var requested = new { confirm = true, token, changes = new object[] { priority, date, stalePriority } };
+        using (var denied = await other.PostAsJsonAsync(endpoint, requested))
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using (var unconfirmed = await owner.PostAsJsonAsync(endpoint, requested with { confirm = false }))
+            Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);
+        using (var duplicate = await owner.PostAsJsonAsync(endpoint, requested with { changes = new object[] { priority, priority } }))
+            Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+        using (var changed = await owner.PutAsJsonAsync($"/api/tasks/{second}/title", new { title = "Updated separately", priority = "Medium" }))
+            changed.EnsureSuccessStatusCode();
+        using (var rejected = await owner.PostAsJsonAsync(endpoint, requested))
+            Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+        var rows = await owner.GetFromJsonAsync<JsonElement[]>("/api/tasks") ?? [];
+        var unchanged = rows.Single(task => task.GetProperty("id").GetInt32() == first);
+        Assert.Equal("Medium", unchanged.GetProperty("priority").GetString());
+        Assert.Equal(JsonValueKind.Null, unchanged.GetProperty("dueDate").ValueKind);
+        using (var applied = await owner.PostAsJsonAsync(endpoint, requested with { changes = new object[] { priority, date } }))
+            applied.EnsureSuccessStatusCode();
+        using (var replay = await owner.PostAsJsonAsync(endpoint, requested))
+            Assert.True((await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("alreadyApplied").GetBoolean());
+        rows = await owner.GetFromJsonAsync<JsonElement[]>("/api/tasks") ?? [];
+        var updated = rows.Single(task => task.GetProperty("id").GetInt32() == first);
+        Assert.Equal("Low", updated.GetProperty("priority").GetString());
+        Assert.StartsWith("2026-12-04", updated.GetProperty("dueDate").GetString());
+        Assert.Equal("Medium", rows.Single(task => task.GetProperty("id").GetInt32() == second).GetProperty("priority").GetString());
     }
 }

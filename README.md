@@ -68,7 +68,7 @@ Choose **Try interactive demo** on the sign-in screen or open [the demo link](ht
 - **Plan my day** tracks completion of your suggested priorities as you work. **Refresh priorities** requests a new plan from the latest unfinished tasks after consent.
 - The AI hub suggests drafting a triage question when work is overdue or at least three tasks share a deadline in the coming week (including today). Open the draft to review and send it after giving consent, or dismiss the suggestion for the current visit.
 - In **Copilot memory**, you can save a reply style, planning preference, or focus-block length. Preferences follow your account, can be cleared anytime, and are included only when you consent and send Copilot a message. Chat history stays in the current visit.
-- Ask TaskFlow Copilot to create a task, change its priority, or reschedule an unfinished task. Edit the proposal card and choose **Confirm change** to apply it. Proposals expire in 30 minutes. If the task changes before approval, ask for a fresh proposal.
+- Ask TaskFlow Copilot to create a task, change its priority, or reschedule an unfinished task. You can also request up to three priority or due-date changes in a single message and confirm only the changes you select. Edit the proposal card and choose **Confirm change** to apply it. Proposals expire in 30 minutes. If the task changes before approval, ask for a fresh proposal.
 
 #### Optional AI coaching configuration (API server only)
 
