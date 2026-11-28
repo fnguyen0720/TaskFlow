@@ -59,3 +59,34 @@ test("Copilot renders bounded Markdown safely, supports keyboard and scrolls ins
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   expect(requests).toHaveLength(1);
 });
+
+test("Copilot applies an edited proposal only after confirmation and safely retries", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await installMockApi(page, { aiPlannerEnabled: true });
+  const approvals = [];
+  await page.route("**/api/ai/copilot", route => route.fulfill({
+    json: { reply: "Review a new task.", action: { kind: "create", token: "proposal", title: "Draft task", priority: "Low" } },
+  }));
+  await page.route("**/api/ai/copilot/actions/apply", async route => {
+    approvals.push(route.request().postDataJSON());
+    await route.fulfill({ status: approvals.length === 1 ? 503 : 200, json: {} });
+  });
+  await signIn(page);
+  await page.getByRole("button", { name: /Ask Copilot/ }).click();
+  const chat = page.getByRole("region", { name: "AI Productivity Copilot" });
+  await chat.getByRole("checkbox").check();
+  await chat.getByRole("textbox", { name: "Ask a question" }).fill("Create a task");
+  await chat.getByRole("button", { name: "Send question" }).click();
+  const card = chat.getByRole("form", { name: "Review: Create task" });
+  await card.getByLabel("Task title").fill("Edited task");
+  await card.getByLabel("Priority").selectOption("High");
+  await card.getByLabel("Due date").fill("2026-12-12");
+  expect(approvals).toHaveLength(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await card.getByRole("button", { name: "Confirm change" }).click();
+  await expect(card.getByRole("alert")).toContainText("safely retry");
+  await card.getByRole("button", { name: "Confirm change" }).click();
+  await expect(chat.getByRole("status")).toContainText("Change applied");
+  expect(approvals).toEqual(Array(2).fill({ confirm: true, token: "proposal",
+    title: "Edited task", priority: "High", dueDate: "2026-12-12" }));
+});

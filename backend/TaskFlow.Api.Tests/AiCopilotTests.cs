@@ -50,6 +50,7 @@ public class AiCopilotTests
     private sealed class CapturingProvider : HttpMessageHandler
     {
         public List<string> Payloads { get; } = new();
+        public object? Action { get; set; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Assert.Equal("https://api.openai.com/v1/responses", request.RequestUri!.ToString());
@@ -57,7 +58,7 @@ public class AiCopilotTests
             Payloads.Add(await request.Content!.ReadAsStringAsync(ct));
             return new HttpResponseMessage(HttpStatusCode.OK) {
                 Content = JsonContent.Create(new { output = new[] { new { content = new[] {
-                    new { type = "output_text", text = JsonSerializer.Serialize(new { reply = "Consider your deadline." }) }
+                    new { type = "output_text", text = JsonSerializer.Serialize(new { reply = "Consider your deadline.", action = Action }) }
                 } } } })
             };
         }
@@ -122,7 +123,8 @@ public class AiCopilotTests
         using var input = JsonDocument.Parse(root.GetProperty("input").GetString()!);
         var task = Assert.Single(input.RootElement.GetProperty("tasks").EnumerateArray());
         Assert.Equal(injection, task.GetProperty("title").GetString());
-        Assert.Equal(3, task.EnumerateObject().Count());
+        Assert.Equal(4, task.EnumerateObject().Count());
+        Assert.Equal(1, task.GetProperty("taskRef").GetInt32());
         Assert.DoesNotContain("BOB_PRIVATE_MARKER", handler.Payloads[0]);
         Assert.DoesNotContain("alice-copilot@example.test", handler.Payloads[0]);
         Assert.DoesNotContain(injection, handler.Payloads[1]);
@@ -137,5 +139,83 @@ public class AiCopilotTests
         using var limited = await alice.PostAsJsonAsync("/api/ai/copilot", new { consent = true, messages });
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.Equal(4, handler.Payloads.Count);
+    }
+
+    [Fact]
+    public async Task ApprovedActionsAreOwnerScopedEditableAndAppliedOnlyOnce()
+    {
+        using var handler = new CapturingProvider();
+        await using var factory = new EnabledFactory(handler);
+        await factory.InitializeDatabaseAsync();
+        using var alice = factory.CreateClient();
+        using var bob = factory.CreateClient();
+        await LoginAccount(alice, "actions-alice@example.test");
+        await LoginAccount(bob, "actions-bob@example.test");
+
+        async Task<JsonElement> Propose(object action)
+        {
+            handler.Action = action;
+            using var response = await alice.PostAsJsonAsync("/api/ai/copilot",
+                new { consent = true, messages = new[] { new { role = "user", text = "Help change this task." } } });
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("action");
+        }
+
+        const string apply = "/api/ai/copilot/actions/apply";
+        var proposal = await Propose(new { kind = "create", title = "Draft", priority = "Low" });
+        var token = proposal.GetProperty("token").GetString();
+        Assert.Empty(await alice.GetFromJsonAsync<JsonElement[]>("/api/tasks") ?? []);
+        var approval = new { Confirm = true, Token = token, Title = "Edited title", Priority = "High", DueDate = (DateOnly?)new DateOnly(2026, 12, 3) };
+        using (var unconfirmed = await alice.PostAsJsonAsync(apply, approval with { Confirm = false }))
+            Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);
+        using (var foreign = await bob.PostAsJsonAsync(apply, approval))
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using (var invalid = await alice.PostAsJsonAsync(apply, approval with { Priority = "Urgent" }))
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using (var applied = await alice.PostAsJsonAsync(apply, approval))
+            applied.EnsureSuccessStatusCode();
+        using (var replay = await alice.PostAsJsonAsync(apply, approval with { Title = "Duplicate" }))
+            Assert.True((await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("alreadyApplied").GetBoolean());
+        var task = Assert.Single(await alice.GetFromJsonAsync<JsonElement[]>("/api/tasks") ?? []);
+        Assert.Equal("Edited title", task.GetProperty("title").GetString());
+        Assert.Equal("High", task.GetProperty("priority").GetString());
+        Assert.Empty(await bob.GetFromJsonAsync<JsonElement[]>("/api/tasks") ?? []);
+
+        var unknown = await Propose(new { kind = "priority", taskRef = 99, priority = "Low" });
+        Assert.Equal(JsonValueKind.Null, unknown.ValueKind);
+        var priority = await Propose(new { kind = "priority", taskRef = 1, priority = "Medium" });
+        var schedule = await Propose(new { kind = "reschedule", taskRef = 1, dueDate = "2026-12-09" });
+        var priorityEdit = new { Confirm = true, Token = priority.GetProperty("token").GetString(), Priority = "Low" };
+        using (var applied = await alice.PostAsJsonAsync(apply, priorityEdit))
+            applied.EnsureSuccessStatusCode();
+        var dateEdit = new { Confirm = true, Token = schedule.GetProperty("token").GetString(), DueDate = new DateOnly(2026, 12, 11) };
+        using (var stale = await alice.PostAsJsonAsync(apply, dateEdit))
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var latest = Assert.Single(await alice.GetFromJsonAsync<JsonElement[]>("/api/tasks") ?? []);
+        Assert.Equal("Low", latest.GetProperty("priority").GetString());
+        Assert.StartsWith("2026-12-03", latest.GetProperty("dueDate").GetString());
+    }
+
+    [Fact]
+    public async Task ApprovedRescheduleKeepsOtherTaskFields()
+    {
+        using var handler = new CapturingProvider { Action = new { kind = "reschedule", taskRef = 1, dueDate = "2026-12-09" } };
+        await using var factory = new EnabledFactory(handler);
+        await factory.InitializeDatabaseAsync();
+        using var client = factory.CreateClient();
+        await LoginAccount(client, "reschedule-copilot@example.test");
+        using var created = await client.PostAsJsonAsync("/api/tasks", new { title = "Keep title", priority = "High", category = "Work" });
+        created.EnsureSuccessStatusCode();
+        using var proposed = await client.PostAsJsonAsync("/api/ai/copilot",
+            new { consent = true, messages = new[] { new { role = "user", text = "Give this a due date." } } });
+        var action = (await proposed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("action");
+        using var applied = await client.PostAsJsonAsync("/api/ai/copilot/actions/apply",
+            new { confirm = true, token = action.GetProperty("token").GetString(), dueDate = "2026-12-10" });
+        applied.EnsureSuccessStatusCode();
+        var task = Assert.Single(await client.GetFromJsonAsync<JsonElement[]>("/api/tasks") ?? []);
+        Assert.Equal("Keep title", task.GetProperty("title").GetString());
+        Assert.Equal("High", task.GetProperty("priority").GetString());
+        Assert.Equal("Work", task.GetProperty("category").GetString());
+        Assert.StartsWith("2026-12-10", task.GetProperty("dueDate").GetString());
     }
 }

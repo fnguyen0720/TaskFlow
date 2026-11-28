@@ -1024,13 +1024,13 @@ app.MapPost("/api/ai/smart-schedule", async (
     }
 }).RequireAuthorization().RequireRateLimiting("ai-coach");
 
-// Read-only daily priorities. The task candidates come exclusively from the
-// authenticated user's own rows; no client-supplied IDs or descriptions are trusted.
-// Model output is validated against the exact candidate IDs before disclosure.
+// Generate advice and proposals from a bounded set of owned task candidates.
+// Task mutations require the separate authenticated approval endpoint.
 app.MapPost("/api/ai/copilot", async (
     AiCopilot.Request request, ClaimsPrincipal user, TaskDbContext db,
-    IConfiguration configuration, IHttpClientFactory clients, HttpContext context) =>
+    IConfiguration configuration, IHttpClientFactory clients, IDataProtectionProvider protection, HttpContext context) =>
 {
+    context.Response.Headers.CacheControl = "no-store";
     if (!request.Consent || !AiCopilot.Valid(request))
         return Results.BadRequest(new { Message = "Consent and a valid bounded conversation are required." });
     if (!AiTaskBreakdown.IsEnabled(configuration))
@@ -1042,14 +1042,17 @@ app.MapPost("/api/ai/copilot", async (
         .ThenBy(t => t.Priority == "High" ? 0 : t.Priority == "Medium" ? 1 : 2)
         .ThenBy(t => t.Id).Take(15).ToListAsync(context.RequestAborted);
     try {
-        var reply = await AiCopilot.GenerateAsync(request, AiDailyFocus.SelectCandidates(tasks),
+        var candidates = AiDailyFocus.SelectCandidates(tasks);
+        var answer = await AiCopilot.GenerateAsync(request, candidates,
             configuration, clients, context.RequestAborted);
-        return reply is null ? Results.Problem("Copilot could not generate a reply.", statusCode: 502)
-            : Results.Ok(new { Reply = reply });
+        return answer is null ? Results.Problem("Copilot could not generate a reply.", statusCode: 502)
+            : Results.Ok(new { answer.Reply, Action = CopilotActions.Propose(answer.Action, candidates, tasks, userId, protection) });
     }
     catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { throw; }
     catch (Exception) { return Results.Problem("Copilot could not generate a reply.", statusCode: 502); }
 }).RequireAuthorization().RequireRateLimiting("ai-coach");
+
+app.MapPost("/api/ai/copilot/actions/apply", CopilotActions.ApplyAsync).RequireAuthorization();
 
 app.MapPost("/api/ai/daily-focus", async (
     AiDailyFocus.Request request, ClaimsPrincipal user, TaskDbContext db,
