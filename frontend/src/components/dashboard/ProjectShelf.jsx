@@ -1,7 +1,9 @@
+import { useLanguage } from "../../i18n/Language.jsx";
 import { useState } from "react";
 
 // Projects are optional groups, never a replacement for global task views.
 export default function ProjectShelf({ projects, tasks, selection, onSelect, onCreate, onRename, creating, renamingId }) {
+  const { t } = useLanguage();
   const [newName, setNewName] = useState("");
   const [editingProjectId, setEditingProjectId] = useState(null);
   const [editName, setEditName] = useState("");
@@ -24,11 +26,11 @@ export default function ProjectShelf({ projects, tasks, selection, onSelect, onC
   ];
 
   return (
-    <section className="project-shelf" aria-label="Projects">
+    <section className="project-shelf" aria-label={t("Projects")}>
       <div className="project-shelf-heading">
-        <div><h2>Projects</h2><p>Group related tasks and track progress.</p></div>
+        <div><h2>{t("Projects")}</h2><p>{t("Group related tasks and track progress.")}</p></div>
       </div>
-      <div className="project-shelf-tabs" role="group" aria-label="Filter by project">
+      <div className="project-shelf-tabs" role="group" aria-label={t("Filter by project")}>
         {options.map(project => {
           const related = project.id === "all" ? tasks :
             project.id === "none" ? tasks.filter(task => task.projectId == null) :
@@ -38,8 +40,8 @@ export default function ProjectShelf({ projects, tasks, selection, onSelect, onC
             <button key={project.id} type="button" aria-pressed={selection === project.id}
               className={selection === project.id ? "project-filter selected" : "project-filter"}
               onClick={() => { setEditingProjectId(null); onSelect(project.id); }}>
-              <strong>{project.name}</strong>
-              <span>{complete}/{related.length} complete</span>
+              <strong>{project.id === "all" || project.id === "none" ? t(project.name) : project.name}</strong>
+              <span>{complete}/{related.length} {t("complete")}</span>
               <span className="project-progress-track" aria-hidden="true">
                 <span style={{ width: `${related.length ? complete / related.length * 100 : 0}%` }} />
               </span>
@@ -50,30 +52,30 @@ export default function ProjectShelf({ projects, tasks, selection, onSelect, onC
       {selectedProject && <div className="project-manage">
         {editingProjectId === selectedProject.id ? (
           <form onSubmit={rename} className="project-rename-form">
-            <label htmlFor="project-rename-input">Project name</label>
+            <label htmlFor="project-rename-input">{t("Project name")}</label>
             <input id="project-rename-input" maxLength={70} required value={editName}
               disabled={renamingId != null} onChange={event => setEditName(event.target.value)} />
             <button type="submit" disabled={renamingId != null || !editName.trim() ||
               editName.trim() === selectedProject.name}>
-              {renamingId != null ? "Saving…" : "Save name"}
+              {renamingId != null ? t("Saving…") : t("Save name")}
             </button>
             <button type="button" disabled={renamingId != null} onClick={() => setEditingProjectId(null)}>
-              Cancel
+              {t("Cancel")}
             </button>
           </form>
         ) : (
           <button className="project-rename-toggle" type="button" onClick={() => {
             setEditName(selectedProject.name);
             setEditingProjectId(selectedProject.id);
-          }}>Rename project</button>
+          }}>{t("Rename project")}</button>
         )}
       </div>}
       <form onSubmit={submit} className="project-create-form">
-        <label htmlFor="project-new-name">New project</label>
+        <label htmlFor="project-new-name">{t("New project")}</label>
         <input id="project-new-name" value={newName} maxLength={70} disabled={creating}
-          onChange={event => setNewName(event.target.value)} placeholder="e.g. Career development" />
+          onChange={event => setNewName(event.target.value)} placeholder={t("e.g. Career development")} />
         <button type="submit" disabled={creating || !newName.trim()}>
-          {creating ? "Creating…" : "Create project"}
+          {creating ? t("Creating…") : t("Create project")}
         </button>
       </form>
     </section>
