@@ -2447,3 +2447,48 @@ html, body, #root {
   align-self: flex-end;
   margin: 0 0 12px;
 }
+
+/* Dashboard visual refinement: keep existing behavior and theme preferences. */
+.ai-tool-hub,.momentum-panel,.daily-focus,.project-shelf,.progression-panel,.productivity-insights,.task-panel{
+  border-radius:16px;min-width:0;
+}
+.ai-tool-hub{background:linear-gradient(140deg,#211d32,#181925);padding:18px;border-color:#514665}
+.ai-hub-title h2{font-size:18px;letter-spacing:-.02em}
+.ai-hub-title p{line-height:1.5}
+.ai-hub-choice{min-height:76px;grid-template-columns:36px minmax(0,1fr);padding:12px;gap:4px 10px;background:linear-gradient(145deg,#2a263b,#222132)}
+.ai-hub-choice-symbol{width:36px;height:36px;border-radius:10px;font-size:19px}
+.ai-hub-choice-name{font-size:13px}
+.ai-hub-nudge{background:#211d30;border-color:#514665}
+.ai-hub-nudge strong{color:#ffc1ce}
+.ai-hub-nudge-action{background:#654db3;border-color:#9178dc;color:#fff;font-weight:700;padding:8px 14px}
+.project-shelf-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.project-filter{max-width:none;min-width:0;padding:14px;border-radius:12px;gap:8px}
+.project-filter strong{font-size:14px}
+.project-filter.selected{box-shadow:inset 0 0 0 1px #a595fa33}
+.project-progress-track{height:6px;border-radius:20px}
+.daily-focus-list button{min-height:54px;border-radius:10px}
+.daily-focus-title{font-size:13px;line-height:1.45}
+.daily-focus-date{font-size:11px}
+.momentum-v2 .momentum-metrics>div{padding:13px;border-radius:12px}
+.momentum-v2 .momentum-metrics span:last-child{line-height:1.4}
+.momentum-v2 .momentum-track span{background:linear-gradient(0deg,#6555a9,#a493ff)}
+.progression-panel{background:linear-gradient(140deg,#211e32,#191a27);padding:22px}
+.progression-details>section,.progression-awards li,.progression-projects li{border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.progression-track{height:12px}
+.progression-awards small{font-weight:700}
+.insights-summary>div{border-radius:12px;padding:16px;min-width:0;overflow-wrap:anywhere}
+.insights-summary strong{font-variant-numeric:tabular-nums}
+.task-panel .task{border-radius:11px}
+@media(max-width:760px){
+  .ai-tool-hub,.progression-panel{padding:14px}
+  .ai-hub-choice{grid-template-columns:30px minmax(0,1fr);padding:10px;gap:4px 8px}
+  .ai-hub-choice-symbol{width:30px;height:30px;grid-row:1 / 3}
+  .project-shelf-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .project-filter{padding:10px}
+  .daily-focus-list{grid-template-columns:minmax(0,1fr)}
+  .insights-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .progression-awards{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:360px){
+  .project-shelf-tabs,.progression-projects{grid-template-columns:minmax(0,1fr)}
+}
