@@ -66,3 +66,25 @@ test("Vietnamese covers dashboard progress, notifications, and workload suggesti
   await suggestion.getByRole("button", { name: "Soạn kế hoạch với Copilot" }).click();
   await expect(page.getByRole("textbox", { name: "Đặt câu hỏi" })).toHaveValue(/Giúp tôi sắp xếp/);
 });
+
+test("Vietnamese localizes expanded insights, achievements, and project controls", async ({ page }) => {
+  await installMockApi(page, { initialProjects: [{ id: 5, name: "All projects" }] });
+  await page.goto("/");
+  await page.getByPlaceholder("Email address").fill("tester@example.com");
+  await page.getByPlaceholder("Password").fill("ValidPassword123!");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await page.getByRole("combobox", { name: "Language" }).selectOption("vi");
+  const projects = page.getByRole("region", { name: "Dự án", exact: true });
+  await expect(projects.getByRole("button", { name: /Tất cả dự án/ })).toBeVisible();
+  await expect(projects.getByRole("button", { name: /All projects/ })).toBeVisible();
+  await expect(projects.getByRole("button", { name: "Tạo dự án" })).toBeVisible();
+  await page.getByRole("button", { name: /Thông tin và thành tích/ }).click();
+  const progression = page.getByRole("region", { name: "Tiến độ và thành tích" });
+  await progression.getByRole("button", { name: "Hiện thành tích" }).click();
+  await expect(progression.getByRole("heading", { name: "Thử thách 7 ngày" })).toBeVisible();
+  const insights = page.getByRole("region", { name: "Thống kê năng suất" });
+  await insights.getByRole("button", { name: "Hiện thống kê" }).click();
+  await expect(insights.getByRole("heading", { name: "Lịch sử hoàn thành · 30 ngày qua" })).toBeVisible();
+  await expect(insights.getByRole("heading", { name: "Gợi ý tháo gỡ vướng mắc" })).toBeVisible();
+  await expect(insights.getByRole("heading", { name: "Gợi ý lập kế hoạch" })).toBeVisible();
+});

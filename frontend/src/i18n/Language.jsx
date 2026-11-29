@@ -2,7 +2,12 @@ import { createContext, useContext, useEffect, useState } from "react";
 import vi from "./vi.js";
 
 const key = "taskflow_language";
-const Language = createContext({ language: "en", t: text => text });
+const Language = createContext({ language: "en", t: format });
+
+function format(text, values) {
+  return values ? text.replace(/\{(\w+)\}/g, (match, name) =>
+    Object.hasOwn(values, name) ? String(values[name]) : match) : text;
+}
 
 export function LanguageProvider({ children }) {
   const [language, setLanguage] = useState(() => {
@@ -15,7 +20,7 @@ export function LanguageProvider({ children }) {
     try { localStorage.setItem(key, language); } catch { /* storage may be disabled */ }
   }, [language]);
 
-  const t = text => language === "vi" && Object.hasOwn(vi, text) ? vi[text] : text;
+  const t = (text, values) => format(language === "vi" && Object.hasOwn(vi, text) ? vi[text] : text, values);
   return <Language.Provider value={{ language, setLanguage, t }}>{children}</Language.Provider>;
 }
 
