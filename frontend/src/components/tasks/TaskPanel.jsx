@@ -4,6 +4,7 @@ import { formatDateForInput } from "../../utils/taskUtils.js";
 import TaskCreateForm from "./TaskCreateForm.jsx";
 import TaskFilters from "./TaskFilters.jsx";
 import TaskList from "./TaskList.jsx";
+import DayPlan from "./DayPlan.jsx";
 import WeeklyCalendar from "./WeeklyCalendar.jsx";
 import MonthlyCalendar from "./MonthlyCalendar.jsx";
 import UndoDeleteToast from "./UndoDeleteToast.jsx";
@@ -16,13 +17,14 @@ const TASK_VIEWS = [
   { id: "unscheduled", label: "Unscheduled", description: "Open tasks without a due date.", empty: "No unscheduled tasks." },
 ];
 
-export default function TaskPanel({ data, form, filters, editing, actions, planner, createdTaskView }) {
+export default function TaskPanel({ data, form, filters, editing, actions, planner, createdTaskView, dayPlanning }) {
   const { t } = useLanguage();
   const { view, setView, views, quickCreateSignal } = planner;
   const current = TASK_VIEWS.find(option => option.id === view);
   const tasksInView = views[view];
   const isCalendar = view === "calendar";
   const [calendarMode, setCalendarMode] = useState("week");
+  const dayMode = isCalendar && calendarMode === "day" && dayPlanning;
   const titleRef = useRef(null);
   useEffect(() => {
     if (!quickCreateSignal) return;
@@ -38,7 +40,7 @@ export default function TaskPanel({ data, form, filters, editing, actions, plann
     titleRef.current?.focus();
   }
   return (
-    <section className="task-panel" aria-label={t("Task management")}>
+    <section id="workspace-tasks" className="task-panel" aria-label={t("Task management")}>
       <nav className="planner-nav" aria-label={t("Task views")}>
         {TASK_VIEWS.map(option => (
           <button key={option.id} type="button" aria-pressed={view === option.id}
@@ -58,7 +60,7 @@ export default function TaskPanel({ data, form, filters, editing, actions, plann
                 ? t("Checking your task list…")
                 : data.readStatus === "confirmed-empty"
                   ? t("Server returned no tasks for this signed-in account.")
-                  : createdTaskView ? `${createdTaskView.count} from your AI plan` : (current.description ? t(current.description) : null) ?? `${data.totalCount} ${data.totalCount === 1 ? "task" : "tasks"} in your workspace`}
+                  : createdTaskView ? `${createdTaskView.count} from your AI plan` : (dayMode ? t("Schedule focus blocks around your available hours.") : current.description ? t(current.description) : null) ?? `${data.totalCount} ${data.totalCount === 1 ? "task" : "tasks"} in your workspace`}
           </p>
         </div>
       </div>
@@ -89,16 +91,21 @@ export default function TaskPanel({ data, form, filters, editing, actions, plann
           <button type="button" onClick={actions.retry}>Check server again</button>
         </div>
       )}
-      {!createdTaskView && <TaskFilters filters={filters} showStatus={view === "all" || isCalendar} defaultSortLabel={view === "upcoming" ? "Default (due date)" : "Default"} />}
+      {!createdTaskView && !dayMode && <TaskFilters filters={filters} showStatus={view === "all" || isCalendar} defaultSortLabel={view === "upcoming" ? "Default (due date)" : "Default"} />}
       {isCalendar && !data.loading && !data.error ? (
         <>
           <div className="calendar-mode-switch" role="group" aria-label={t("Calendar display")}>
+            {dayPlanning && <button type="button" aria-pressed={calendarMode === "day"}
+              onClick={() => setCalendarMode("day")}>{t("Time blocks")}</button>}
             <button type="button" aria-pressed={calendarMode === "week"}
               onClick={() => setCalendarMode("week")}>{t("Week")}</button>
             <button type="button" aria-pressed={calendarMode === "month"}
               onClick={() => setCalendarMode("month")}>{t("Month")}</button>
           </div>
-          {calendarMode === "week"
+          {dayMode ? (dayPlanning.storageKey
+            ? <DayPlan key={dayPlanning.storageKey} {...dayPlanning} tasks={data.tasks} onOpenTask={actions.openDetails} />
+            : <p role="status">{t("Verify your account to save a day plan.")}</p>)
+            : calendarMode === "week"
             ? <WeeklyCalendar tasks={data.filteredTasks} onOpenTask={actions.openDetails}
                 onAddTask={addOnDate} adding={form.adding}
                 onRescheduleTask={actions.reschedule} loadingTask={data.loadingTask} />

@@ -463,6 +463,19 @@ app.MapPut("/api/tasks/{id:int}/project", async (
 
 // Dependencies are per-account edges. A client cannot link to another account's
 // tasks or create a directed cycle. Expected set guards against stale editors.
+app.MapGet("/api/tasks/blocked", async (ClaimsPrincipal user, TaskDbContext db, CancellationToken cancellationToken) =>
+{
+    var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    var openTasks = db.Tasks.AsNoTracking().Where(task => task.UserId == userId && !task.Completed);
+    var ids = await db.TaskDependencies.AsNoTracking()
+        .Where(edge => openTasks.Any(task => task.Id == edge.TaskId)
+            && openTasks.Any(task => task.Id == edge.DependsOnTaskId))
+        .Select(edge => edge.TaskId)
+        .Distinct()
+        .ToListAsync(cancellationToken);
+    return Results.Ok(ids);
+}).RequireAuthorization();
+
 app.MapGet("/api/tasks/{id:int}/dependencies", async (
     int id, ClaimsPrincipal user, TaskDbContext db) =>
 {

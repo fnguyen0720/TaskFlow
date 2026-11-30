@@ -53,6 +53,7 @@ Choose **Try interactive demo** on the sign-in screen or open [the demo link](ht
 - Create a task directly inside the currently selected project; ungrouped tasks remain supported.
 - Search, sort, and filter work by status, schedule, category, and project.
 - Use All, Today, Upcoming, Unscheduled, and calendar views; view dashboard statistics and current-snapshot productivity insights.
+- Open **Calendar → Time blocks** to preview a day from available hours and task durations. Approve the plan, then drag a block or edit its start time. Approved plans are saved for the signed-in account in the current browser. Focus blocks have their own times and leave task deadlines intact.
 
 ### Plan and navigate
 - Schedule recurring tasks and manage reminder and notification preferences.
