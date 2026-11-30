@@ -51,10 +51,14 @@ public class TaskDependencyTests
             new { dependsOnIds = new[] { first }, expectedDependsOnIds = Array.Empty<int>() });
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
 
+        Assert.Equal(new[] { second }, await owner.GetFromJsonAsync<int[]>("/api/tasks/blocked"));
+        Assert.Empty((await other.GetFromJsonAsync<int[]>("/api/tasks/blocked"))!);
+
         using var blocked = await owner.PutAsync($"/api/tasks/{second}", null);
         Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
         using var completePrerequisite = await owner.PutAsync($"/api/tasks/{first}", null);
         Assert.Equal(HttpStatusCode.OK, completePrerequisite.StatusCode);
+        Assert.Empty((await owner.GetFromJsonAsync<int[]>("/api/tasks/blocked"))!);
         using var finish = await owner.PutAsync($"/api/tasks/{second}", null);
         Assert.Equal(HttpStatusCode.OK, finish.StatusCode);
     }

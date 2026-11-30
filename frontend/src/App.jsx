@@ -469,6 +469,13 @@ function LiveApp({ onDemo }) {
         notificationCenter={notificationCenter} notificationSettings={notificationSettings}
         accountIdentity={accountIdentity} onOpenTask={setDetailId} onOpenCommand={() => setCommandOpen(true)}
         onOpenPreferences={() => setPreferencesOpen(true)} preferencesReady={viewPreferences.status === "ready"} />
+      <nav className="workspace-nav" aria-label={t("Workspace navigation")}>
+        <a href="#workspace-tasks" onClick={event => { if (!changeView("all")) event.preventDefault(); }}>{t("Tasks")}</a>
+        <a href="#workspace-tasks" onClick={event => { if (!changeView("calendar")) event.preventDefault(); }}>{t("Calendar")}</a>
+        {!viewPreferences.preferences.dashboardHidden.includes("ai") && <a href="#workspace-ai">{t("TaskFlow AI")}</a>}
+        {!viewPreferences.preferences.dashboardHidden.includes("projects") && projects.status === "ready" &&
+          <a href="#workspace-projects">{t("Projects")}</a>}
+      </nav>
       {offlineError && <p role="status">{t("Could not save an offline copy. Try again while connected.")}</p>}
       {(loading || readStatus === "pending") && !error ? (
         <section className="workspace-loading" role="status" aria-live="polite" aria-label={t("Loading workspace")}>
@@ -503,13 +510,13 @@ function LiveApp({ onDemo }) {
                 onUnauthorized={handleUnauthorized} onOpenTask={setDetailId} />
             </div>}
           </section></div>;
-          case "projects": return <div key={id} data-dashboard-section={id}>{projects.status === "ready" && <ProjectShelf projects={projects.projects} tasks={visibleTasks}
+          case "projects": return <div id="workspace-projects" key={id} data-dashboard-section={id}>{projects.status === "ready" && <ProjectShelf projects={projects.projects} tasks={visibleTasks}
         selection={selectedProject} onSelect={selection => { setSelectedProject(selection); setCreatedTaskIds(null); }}
         onCreate={projects.createProject} creating={projects.creating}
         onRename={projects.renameProject} renamingId={projects.renamingId} />}
       {projects.status === "failed" && <p className="project-load-error" role="alert">Projects could not load. Your tasks are still available.</p>}</div>;
           // Keep AI drafts mounted when hiding or reordering the hub.
-          case "ai": return <div key={id} data-dashboard-section={id} style={hidden ? {display:"none"} : undefined}><AiToolHub key={"ai-hub-" + token} token={token} tasks={visibleTasks}
+          case "ai": return <div id="workspace-ai" key={id} data-dashboard-section={id} style={hidden ? {display:"none"} : undefined}><AiToolHub key={"ai-hub-" + token} token={token} tasks={visibleTasks}
         projects={projects.status === "ready" ? projects.projects : []}
         onUnauthorized={handleUnauthorized} onOpenTask={openTaskFromPalette}
         onTasksCreated={reloadLatestTask} onViewCreatedTasks={viewNewTasks}
@@ -519,6 +526,8 @@ function LiveApp({ onDemo }) {
       })}
       <TaskPanel data={data} form={form} filters={filters} editing={editing} actions={actions}
         planner={{ view, setView: changeView, views, quickCreateSignal }}
+        dayPlanning={{ token, onUnauthorized: handleUnauthorized,
+          storageKey: viewPreferences.key && viewPreferences.key.replace("view-settings", "day-plan") }}
         createdTaskView={createdTaskIds === null ? null : {
           count: filteredTasks.length, onShowAll: () => setCreatedTaskIds(null),
         }} />
