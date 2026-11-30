@@ -11,6 +11,13 @@ internal static class CopilotActions
     private const string ReceiptProvider = "TaskFlow.CopilotAction";
     private const string Purpose = "TaskFlow.CopilotAction.v1";
 
+    private const string UndoPurpose = "TaskFlow.CopilotAction.Undo.v1";
+    private static readonly TimeSpan UndoLifetime = TimeSpan.FromMinutes(30);
+    private sealed record UndoTicket(string BatchId, string UserId, UndoTask[] Tasks);
+    private sealed record UndoTask(int Id, string Title, string Version, long VersionId,
+        string? PreviousPriority, string? Priority, bool DateChanged, DateTime? PreviousDueDate, DateTime? DueDate);
+    public sealed record UndoApproval(string? Token);
+
     private const string BatchPurpose = "TaskFlow.CopilotAction.Batch.v1";
 
     private sealed record BatchTicket(string Id, string UserId, Ticket[] Changes);
@@ -102,7 +109,19 @@ internal static class CopilotActions
 
         var ct = context.RequestAborted;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        if (!await ClaimAsync(db, userId, batch.Id, ct)) return Results.Ok(new { AlreadyApplied = true });
+        var undoProtector = protection.CreateProtector(UndoPurpose).ToTimeLimitedDataProtector();
+        if (!await ClaimAsync(db, userId, batch.Id, ct))
+        {
+            var value = await db.Set<IdentityUserToken<string>>().Where(row => row.UserId == userId &&
+                row.LoginProvider == ReceiptProvider && row.Name == batch.Id).Select(row => row.Value).SingleAsync(ct);
+            var savedToken = value is { Length: > 20 } ? value[20..] : null;
+            var saved = ReadUndo(undoProtector, savedToken);
+            var undone = await db.Set<IdentityUserToken<string>>().AnyAsync(row => row.UserId == userId &&
+                row.LoginProvider == ReceiptProvider && row.Name == "undo-" + batch.Id, ct);
+            return BatchResult(true, undone ? null : saved, undone ? null : savedToken);
+        }
+
+        var undoTasks = new List<UndoTask>();
 
         // Stable task order limits lock contention between overlapping approvals.
         var groups = selections.GroupBy(item => batch.Changes[item.Index].TaskId).OrderBy(group => group.Key);
@@ -115,11 +134,82 @@ internal static class CopilotActions
 
             var priority = group.SingleOrDefault(item => batch.Changes[item.Index].Kind == "priority")?.Priority;
             var date = group.SingleOrDefault(item => batch.Changes[item.Index].Kind == "reschedule")?.DueDate;
-            if (!await UpdateAsync(db, original, priority, date, ct)) return Stale();
+            if (priority == original.Priority) priority = null;
+            var dueDate = date?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            var dateChanged = date.HasValue && dueDate != original.DueDate;
+            if (priority is null && !dateChanged) continue;
+
+            var updated = await UpdateAsync(db, original, priority, dateChanged, dueDate, ct);
+            if (updated is null) return Stale();
+            undoTasks.Add(new(original.Id, original.Title, updated.Version, 0,
+                priority is null ? null : original.Priority, priority, dateChanged, original.DueDate, updated.DueDate));
+        }
+        await db.SaveChangesAsync(ct);
+
+        UndoTicket? undo = null;
+        string? undoToken = null;
+        if (undoTasks.Count > 0)
+        {
+            var taskIds = undoTasks.Select(task => task.Id).ToArray();
+            var versions = await db.TaskVersions.Where(row => row.UserId == userId && taskIds.Contains(row.TaskId))
+                .GroupBy(row => row.TaskId).Select(group => new { TaskId = group.Key, Id = group.Max(row => row.Id) })
+                .ToDictionaryAsync(row => row.TaskId, row => row.Id, ct);
+            undo = new(batch.Id, userId, undoTasks.Select(task => task with { VersionId = versions[task.Id] }).ToArray());
+            undoToken = undoProtector.Protect(JsonSerializer.Serialize(undo), UndoLifetime);
+            var receipt = Stamp(DateTimeOffset.UtcNow.AddDays(1)) + ":" + undoToken;
+            await db.Set<IdentityUserToken<string>>().Where(row => row.UserId == userId &&
+                row.LoginProvider == ReceiptProvider && row.Name == batch.Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Value, receipt), ct);
+        }
+        await transaction.CommitAsync(ct);
+        return BatchResult(false, undo, undoToken);
+    }
+
+    public static async Task<IResult> UndoBatchAsync(UndoApproval input, ClaimsPrincipal user,
+        TaskDbContext db, IDataProtectionProvider protection, HttpContext context)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        var undo = ReadUndo(protection.CreateProtector(UndoPurpose).ToTimeLimitedDataProtector(), input.Token);
+        if (undo is null) return Results.BadRequest();
+        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        if (undo.UserId != userId) return Results.NotFound();
+
+        var ct = context.RequestAborted;
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (!await ClaimAsync(db, userId, "undo-" + undo.BatchId, ct)) return Results.Ok();
+
+        foreach (var change in undo.Tasks)
+        {
+            var task = await db.Tasks.AsNoTracking()
+                .SingleOrDefaultAsync(row => row.Id == change.Id && row.UserId == userId, ct);
+            if (task is null || task.Version != change.Version ||
+                await UpdateAsync(db, task, change.PreviousPriority, change.DateChanged,
+                    change.PreviousDueDate, ct, change.VersionId) is null)
+                return Results.Conflict(new { TaskTitle = change.Title });
         }
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        return Results.Ok(new { AlreadyApplied = false });
+        return Results.Ok();
+    }
+
+    private static UndoTicket? ReadUndo(ITimeLimitedDataProtector protector, string? token)
+    {
+        if (token is not { Length: > 0 and <= 8192 }) return null;
+        try { return JsonSerializer.Deserialize<UndoTicket>(protector.Unprotect(token)); }
+        catch (CryptographicException) { return null; }
+    }
+
+    private static IResult BatchResult(bool alreadyApplied, UndoTicket? undo, string? undoToken)
+    {
+        return Results.Ok(new
+        {
+            AlreadyApplied = alreadyApplied,
+            UndoToken = undo is null ? null : undoToken,
+            Changes = undo?.Tasks.Select(task => new {
+                TaskTitle = task.Title, task.PreviousPriority, task.Priority,
+                task.DateChanged, task.PreviousDueDate, task.DueDate
+            })
+        });
     }
 
     public static async Task<IResult> ApplyAsync(Approval approval, ClaimsPrincipal user, TaskDbContext db,
@@ -165,7 +255,7 @@ internal static class CopilotActions
             if (original is null) return Results.NotFound();
             if (original.Version != ticket.Version) return Stale();
 
-            if (!await UpdateAsync(db, original, approval.Priority, approval.DueDate, ct)) return Stale();
+            if (await UpdateAsync(db, original, approval.Priority, approval.DueDate.HasValue, desiredDate, ct) is null) return Stale();
         }
 
         await db.SaveChangesAsync(ct);
@@ -192,20 +282,22 @@ internal static class CopilotActions
         return true;
     }
 
-    private static async Task<bool> UpdateAsync(TaskDbContext db, TaskItem original, string? priority,
-        DateOnly? date, CancellationToken ct)
+    private static async Task<TaskItem?> UpdateAsync(TaskDbContext db, TaskItem original, string? priority,
+        bool dateChanged, DateTime? dueDate, CancellationToken ct, long? versionId = null)
     {
-        var dueDate = date?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var unchanged = TaskEditVersion.Unchanged(db.Tasks, original);
+        if (versionId.HasValue)
+            unchanged = unchanged.Where(task => !db.TaskVersions.Any(row =>
+                row.TaskId == task.Id && row.UserId == task.UserId && row.Id > versionId.Value));
         var changed = await unchanged.ExecuteUpdateAsync(setters => setters
             .SetProperty(task => task.Priority, priority ?? original.Priority)
-            .SetProperty(task => task.DueDate, date.HasValue ? dueDate : original.DueDate), ct);
-        if (changed == 0) return false;
+            .SetProperty(task => task.DueDate, dateChanged ? dueDate : original.DueDate), ct);
+        if (changed == 0) return null;
 
         if (priority is not null) TaskActivityKinds.Record(db, original.UserId!, original.Id, TaskActivityKinds.Edited);
-        if (date is not null) TaskActivityKinds.Record(db, original.UserId!, original.Id, TaskActivityKinds.Rescheduled);
-        await TaskVersionHistory.RecordChangeAsync(db, original, priority is not null ? "edited" : "rescheduled");
-        return true;
+        if (dateChanged) TaskActivityKinds.Record(db, original.UserId!, original.Id, TaskActivityKinds.Rescheduled);
+        return await TaskVersionHistory.RecordChangeAsync(db, original,
+            versionId.HasValue ? "restored" : priority is not null ? "edited" : "rescheduled");
     }
 
     private static string Stamp(DateTimeOffset time) => time.UtcTicks.ToString("D19", CultureInfo.InvariantCulture);

@@ -1034,6 +1034,7 @@ app.MapCopilotMemory();
 
 app.MapPost("/api/ai/copilot/actions/apply", CopilotActions.ApplyAsync).RequireAuthorization();
 app.MapPost("/api/ai/copilot/actions/batch", CopilotActions.ApplyBatchAsync).RequireAuthorization();
+app.MapPost("/api/ai/copilot/actions/batch/undo", CopilotActions.UndoBatchAsync).RequireAuthorization();
 
 app.MapPost("/api/ai/daily-focus", async (
     AiDailyFocus.Request request, ClaimsPrincipal user, TaskDbContext db,

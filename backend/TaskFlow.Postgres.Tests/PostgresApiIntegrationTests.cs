@@ -111,11 +111,14 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
         var requests = new[] { client.PostAsJsonAsync(endpoint, approval), client.PostAsJsonAsync(endpoint, approval) };
         await Task.WhenAll(requests);
         var results = new List<bool>();
+        var undoTokens = new List<string>();
         foreach (var request in requests)
         {
             using var result = await request;
             result.EnsureSuccessStatusCode();
-            results.Add((await JsonAsync(result)).GetProperty("alreadyApplied").GetBoolean());
+            var receipt = await JsonAsync(result);
+            results.Add(receipt.GetProperty("alreadyApplied").GetBoolean());
+            if (batch) undoTokens.Add(receipt.GetProperty("undoToken").GetString()!);
         }
         Assert.Equal(new[] { false, true }, results.Order());
         using var response = await client.GetAsync("/api/tasks");
@@ -126,6 +129,19 @@ public sealed class PostgresApiIntegrationTests : IClassFixture<PostgresApiFacto
             var task = Assert.Single(tasks.EnumerateArray());
             Assert.Equal("Low", task.GetProperty("priority").GetString());
             Assert.StartsWith("2026-12-04", task.GetProperty("dueDate").GetString());
+            var undo = new { token = Assert.Single(undoTokens.Distinct()) };
+            var undoRequests = new[] { client.PostAsJsonAsync(endpoint + "/undo", undo),
+                client.PostAsJsonAsync(endpoint + "/undo", undo) };
+            foreach (var pending in await Task.WhenAll(undoRequests))
+            {
+                using var restored = pending;
+                restored.EnsureSuccessStatusCode();
+            }
+            using var restoredList = await client.GetAsync("/api/tasks");
+            restoredList.EnsureSuccessStatusCode();
+            var restoredTask = Assert.Single((await JsonAsync(restoredList)).EnumerateArray());
+            Assert.Equal("High", restoredTask.GetProperty("priority").GetString());
+            Assert.Equal(JsonValueKind.Null, restoredTask.GetProperty("dueDate").ValueKind);
         }
         else
         {

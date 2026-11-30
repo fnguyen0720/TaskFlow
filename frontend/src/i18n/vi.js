@@ -407,5 +407,13 @@ export default {
   "Task added to the demo.": "Đã thêm công việc vào bản dùng thử.",
   "Demo change undone.": "Đã hoàn tác thay đổi.",
   "This task changed after approval. Your changes were kept.": "Công việc đã được sửa sau khi duyệt. Các chỉnh sửa của bạn được giữ lại.",
-  "Undo demo change": "Hoàn tác thay đổi"
+  "Undo demo change": "Hoàn tác thay đổi",
+  "Applied batch": "Các thay đổi đã áp dụng",
+  "Undo changes": "Hoàn tác thay đổi",
+  "Undoing changes…": "Đang hoàn tác…",
+  "Batch changes undone.": "Đã hoàn tác các thay đổi.",
+  "{task} changed after approval. No changes were undone.": "Công việc {task} đã thay đổi sau khi duyệt. Không có thay đổi nào được hoàn tác.",
+  "Could not undo changes. Try again.": "Không thể hoàn tác. Hãy thử lại.",
+  "This undo is no longer available.": "Không thể hoàn tác thay đổi này nữa.",
+  "No due date": "Chưa có hạn chót"
 };
