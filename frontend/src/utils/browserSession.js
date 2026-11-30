@@ -48,6 +48,7 @@ async function renew(session) {
 }
 
 export async function fetchForSession(url, options = {}) {
+  if (globalThis.navigator?.onLine === false) throw new TypeError("The device is offline.");
   const headers = new Headers(options.headers);
   const authorization = headers.get("Authorization");
   if (!authorization) return fetch(url, options);

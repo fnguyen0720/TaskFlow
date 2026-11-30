@@ -2492,3 +2492,35 @@ html, body, #root {
 @media(max-width:360px){
   .project-shelf-tabs,.progression-projects{grid-template-columns:minmax(0,1fr)}
 }
+
+.offline-opt-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .8rem;
+}
+
+.offline-workspace section {
+  margin-top: 1rem;
+}
+
+.offline-tasks {
+  display: grid;
+  gap: .65rem;
+  padding: 0;
+  list-style: none;
+}
+
+.offline-tasks li {
+  display: grid;
+  gap: .25rem;
+  padding: .75rem;
+  border: 1px solid #494363;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.offline-tasks li span {
+  color: #c5bdd7;
+  font-size: .85rem;
+}

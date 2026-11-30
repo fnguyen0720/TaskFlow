@@ -388,5 +388,13 @@ export default {
   "No urgent dependency or overdue-work signals were found in the current snapshot. Continue reviewing your task plan.": "Hiện chưa thấy vướng mắc hoặc công việc quá hạn cần xử lý gấp. Hãy tiếp tục xem lại kế hoạch.",
   "{progress} of {goal} completed": "Đã hoàn thành {progress}/{goal}",
   "Showing {count} of {total} projects.": "Đang hiển thị {count}/{total} dự án.",
-  "Open task for {title}": "Mở công việc cho gợi ý {title}"
+  "Open task for {title}": "Mở công việc cho gợi ý {title}",
+  "Offline": "Ngoại tuyến",
+  "Offline task list": "Danh sách công việc ngoại tuyến",
+  "Read-only copy. Reconnect to make changes.": "Bạn chỉ có thể xem bản sao này. Kết nối lại để chỉnh sửa.",
+  "Last synced": "Đồng bộ lần cuối",
+  "The saved task list is empty.": "Danh sách công việc đã lưu đang trống.",
+  "No saved task list is available. Connect to the internet to open your workspace.": "Chưa có danh sách công việc đã lưu. Hãy kết nối mạng để mở không gian làm việc.",
+  "Save tasks for offline viewing": "Lưu công việc để xem ngoại tuyến",
+  "Could not save an offline copy. Try again while connected.": "Không lưu được bản sao ngoại tuyến. Hãy thử lại khi có kết nối mạng."
 };

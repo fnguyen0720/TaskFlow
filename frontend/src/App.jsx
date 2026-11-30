@@ -1,3 +1,5 @@
+import OfflineWorkspace from "./components/offline/OfflineWorkspace.jsx";
+import { OFFLINE_KEY, clearOfflineAccess, enableOfflineAccess, hasOfflineAccess, readOfflineTasks } from "./utils/offlineTasks.js";
 import { useLanguage, LanguageSelect } from "./i18n/Language.jsx";
 import { useCallback, useEffect, useState } from "react";
 import AccountRecovery, { isResetLink } from "./components/auth/AccountRecovery.jsx";
@@ -57,6 +59,25 @@ function LiveApp({ onDemo }) {
     rememberMe, setRememberMe, retrySession, retryLogout,
     authLoading, authError, sessionNotice, logout: clearAuth, handleAuth, switchAuthMode,
   } = useAuth();
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [offlineEnabled, setOfflineEnabled] = useState(false);
+  const [offlineError, setOfflineError] = useState(false);
+  useEffect(() => {
+    const syncConnection = () => setOnline(navigator.onLine);
+    const syncPreference = event => {
+      if (!event || event.key === OFFLINE_KEY || event.key === null) setOfflineEnabled(hasOfflineAccess(token));
+    };
+    syncPreference();
+    window.addEventListener("online", syncConnection);
+    window.addEventListener("offline", syncConnection);
+    window.addEventListener("storage", syncPreference);
+    return () => {
+      window.removeEventListener("online", syncConnection);
+      window.removeEventListener("offline", syncConnection);
+      window.removeEventListener("storage", syncPreference);
+    };
+  }, [token]);
+
   const handleUnauthorized = (requestToken) => clearAuth("expired", requestToken);
   const aiCooldown = useAiCooldown(token);
   const { notification, setNotification, showNotification } = useNotification();
@@ -328,6 +349,8 @@ function LiveApp({ onDemo }) {
     activeReminders,
   };
 
+  if (!online && !recoveryScreen) return <OfflineWorkspace onSignOut={logout} />;
+
   if (!token || recoveryScreen) {
   return (
     <div className="app auth-page">
@@ -426,10 +449,27 @@ function LiveApp({ onDemo }) {
         </div>
       )}
       <EmailVerificationNotice token={token} />
-      <DashboardHeader logout={logout} notifications={notifications}
+      <DashboardHeader logout={logout}
+        offlineControl={(import.meta.env.PROD && "serviceWorker" in navigator) ? <label className="offline-opt-in">
+          <input type="checkbox" checked={offlineEnabled} onChange={async event => {
+            setOfflineError(false);
+            if (!event.target.checked) {
+              clearOfflineAccess();
+              setOfflineEnabled(false);
+              return;
+            }
+            if (!navigator.serviceWorker.controller || !enableOfflineAccess(token)) { setOfflineError(true); return; }
+            setOfflineEnabled(true);
+            await retryFetchTasks();
+            if (hasOfflineAccess(token) && !readOfflineTasks()) setOfflineError(true);
+            setOfflineEnabled(hasOfflineAccess(token));
+          }} />
+          <span>{t("Save tasks for offline viewing")}</span>
+        </label> : null} notifications={notifications}
         notificationCenter={notificationCenter} notificationSettings={notificationSettings}
         accountIdentity={accountIdentity} onOpenTask={setDetailId} onOpenCommand={() => setCommandOpen(true)}
         onOpenPreferences={() => setPreferencesOpen(true)} preferencesReady={viewPreferences.status === "ready"} />
+      {offlineError && <p role="status">{t("Could not save an offline copy. Try again while connected.")}</p>}
       {(loading || readStatus === "pending") && !error ? (
         <section className="workspace-loading" role="status" aria-live="polite" aria-label={t("Loading workspace")}>
           <div className="workspace-loading-heading" />

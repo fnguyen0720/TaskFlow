@@ -842,11 +842,6 @@ test("PWA manifest and raster icons are available with correct dimensions", asyn
     expect(bytes.readUInt32BE(16)).toBe(size);
     expect(bytes.readUInt32BE(20)).toBe(size);
   }
-  const workerResponse = await page.request.get("/sw.js");
-  expect(workerResponse.ok()).toBe(true);
-  const worker = await workerResponse.text();
-  expect(worker).not.toContain("caches.open");
-  expect(worker).not.toContain("localStorage");
 });
 
 test("month view scrolls inside its own region on narrow mobile screens", async ({ page }) => {

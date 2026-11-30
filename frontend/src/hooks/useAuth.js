@@ -1,3 +1,4 @@
+import { clearOfflineAccess } from "../utils/offlineTasks.js";
 import { useEffect, useRef, useState } from "react";
 import { getAuthErrorMessage } from "../utils/authErrors.js";
 import { fetchWithDiagnostics } from "../utils/diagnostics.js";
@@ -48,7 +49,9 @@ export function useAuth() {
   const logout = (reason = "manual", expectedToken) => {
     if (expectedToken !== undefined && tokenRef.current !== expectedToken) return;
     ++attempt.current;
-    const current = tokenRef.current;
+    const marker = localStorage.getItem(SESSION_KEY);
+    const current = tokenRef.current || (reason === "manual" && !navigator.onLine && !isSigningOut(marker) ? marker : "");
+    if (current && current === marker) clearOfflineAccess();
     const isCurrent = current === localStorage.getItem(SESSION_KEY);
     applySession(null);
     setAuthPassword("");
@@ -59,7 +62,7 @@ export function useAuth() {
     if (!isCurrent) return;
     if (reason === "manual") {
       localStorage.setItem(SESSION_KEY, SIGNING_OUT + current);
-      void signOut();
+      if (navigator.onLine) void signOut();
     } else {
       localStorage.removeItem(SESSION_KEY);
     }
@@ -67,7 +70,10 @@ export function useAuth() {
 
   const restoreSession = async () => {
     const expected = localStorage.getItem(SESSION_KEY);
-    if (!expected || isSigningOut(expected)) return;
+    if (!expected || isSigningOut(expected) || !navigator.onLine) {
+      setAuthLoading(false);
+      return;
+    }
     const requestId = ++attempt.current;
     setAuthLoading(true);
     setAuthError("");
@@ -75,6 +81,7 @@ export function useAuth() {
       const response = await requestBrowserSession("refresh");
       if (requestId !== attempt.current || expected !== localStorage.getItem(SESSION_KEY)) return;
       if (response.status === 401) {
+        clearOfflineAccess();
         localStorage.removeItem(SESSION_KEY);
         setSessionNotice("Your session expired. Sign in again to securely load your tasks.");
         return;
@@ -82,7 +89,12 @@ export function useAuth() {
       if (!response.ok) throw new Error("Session restoration failed");
       const session = await readBrowserSession(response);
       if (requestId !== attempt.current || expected !== localStorage.getItem(SESSION_KEY)) return;
-      if (session.id !== expected) return;
+      if (session.id !== expected) {
+        clearOfflineAccess();
+        localStorage.removeItem(SESSION_KEY);
+        setSessionNotice("Your session changed in another tab. Sign in to continue.");
+        return;
+      }
       applySession(session);
       setSessionNotice("");
     } catch {
@@ -94,8 +106,13 @@ export function useAuth() {
 
   useEffect(() => {
     localStorage.removeItem("taskflow_token");
-    if (isSigningOut(localStorage.getItem(SESSION_KEY))) void signOut();
-    else void restoreSession();
+    const reconnect = () => {
+      if (!navigator.onLine) { setAuthLoading(false); return; }
+      if (isSigningOut(localStorage.getItem(SESSION_KEY))) void signOut();
+      else if (!tokenRef.current) void restoreSession();
+    };
+    reconnect();
+    window.addEventListener("online", reconnect);
     const onStorage = event => {
       if (event.key !== SESSION_KEY && event.key !== null) return;
       ++attempt.current;
@@ -111,6 +128,7 @@ export function useAuth() {
     return () => {
       ++attempt.current;
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("online", reconnect);
     };
     // This subscription only uses stable refs and state setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -152,6 +170,7 @@ export function useAuth() {
           return;
         }
         const session = await readBrowserSession(response);
+        clearOfflineAccess();
         localStorage.setItem(SESSION_KEY, session.id);
         if (requestId !== attempt.current) return;
         applySession(session);
