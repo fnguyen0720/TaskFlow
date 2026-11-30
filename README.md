@@ -60,6 +60,10 @@ Choose **Try interactive demo** on the sign-in screen or open [the demo link](ht
 - Open the command palette with **Ctrl/⌘ + K** to search and navigate quickly.
 - Use a responsive mobile layout, keyboard-friendly dialogs, accessible focus states, and an installable PWA with opt-in offline task viewing. Editing requires a connection.
 
+### Try Copilot in the demo
+
+Open **Try interactive demo → Try Copilot** to review a preset task proposal. Edit the title or priority, apply it to the sample workspace, or undo the addition. The demo runs in memory and makes no OpenAI or task API requests.
+
 ### Offline task viewing
 
 While signed in, choose **Save tasks for offline viewing** on a trusted device. TaskFlow saves a read-only copy of task titles, status, priority, and due dates in that browser after a successful task-list load. The copy is tied to the current browser session and can be viewed for up to 24 hours after the last sync. Sign out or turn off offline viewing to remove it. Reconnect to edit tasks and check the current workspace.

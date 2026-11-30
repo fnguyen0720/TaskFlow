@@ -396,5 +396,16 @@ export default {
   "The saved task list is empty.": "Danh sách công việc đã lưu đang trống.",
   "No saved task list is available. Connect to the internet to open your workspace.": "Chưa có danh sách công việc đã lưu. Hãy kết nối mạng để mở không gian làm việc.",
   "Save tasks for offline viewing": "Lưu công việc để xem ngoại tuyến",
-  "Could not save an offline copy. Try again while connected.": "Không lưu được bản sao ngoại tuyến. Hãy thử lại khi có kết nối mạng."
+  "Could not save an offline copy. Try again while connected.": "Không lưu được bản sao ngoại tuyến. Hãy thử lại khi có kết nối mạng.",
+  "Demo Copilot": "Copilot dùng thử",
+  "Try a preset Copilot proposal with sample tasks.": "Thử một đề xuất có sẵn của Copilot với công việc mẫu.",
+  "Try Copilot": "Dùng thử Copilot",
+  "Ask: Add a high-priority project update": "Hỏi: Thêm việc cập nhật dự án với mức ưu tiên cao",
+  "Write a project update": "Viết bản cập nhật dự án",
+  "Review demo proposal": "Xem lại đề xuất dùng thử",
+  "Apply to demo": "Áp dụng vào bản dùng thử",
+  "Task added to the demo.": "Đã thêm công việc vào bản dùng thử.",
+  "Demo change undone.": "Đã hoàn tác thay đổi.",
+  "This task changed after approval. Your changes were kept.": "Công việc đã được sửa sau khi duyệt. Các chỉnh sửa của bạn được giữ lại.",
+  "Undo demo change": "Hoàn tác thay đổi"
 };
