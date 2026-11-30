@@ -384,15 +384,75 @@ public class AiCopilotTests
         var unchanged = rows.Single(task => task.GetProperty("id").GetInt32() == first);
         Assert.Equal("Medium", unchanged.GetProperty("priority").GetString());
         Assert.Equal(JsonValueKind.Null, unchanged.GetProperty("dueDate").ValueKind);
-        using (var applied = await owner.PostAsJsonAsync(endpoint, requested with { changes = new object[] { priority, date } }))
-            applied.EnsureSuccessStatusCode();
+        using var applied = await owner.PostAsJsonAsync(endpoint, requested with { changes = new object[] { priority, date } });
+        applied.EnsureSuccessStatusCode();
+        var receipt = await applied.Content.ReadFromJsonAsync<JsonElement>();
+        var undoToken = receipt.GetProperty("undoToken").GetString();
+        Assert.NotNull(undoToken);
+        var detail = Assert.Single(receipt.GetProperty("changes").EnumerateArray());
+        Assert.Equal("First", detail.GetProperty("taskTitle").GetString());
+        Assert.Equal("Medium", detail.GetProperty("previousPriority").GetString());
         using (var replay = await owner.PostAsJsonAsync(endpoint, requested))
-            Assert.True((await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("alreadyApplied").GetBoolean());
+        {
+            var result = await replay.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.True(result.GetProperty("alreadyApplied").GetBoolean());
+            Assert.Equal(undoToken, result.GetProperty("undoToken").GetString());
+        }
         rows = await owner.GetFromJsonAsync<JsonElement[]>("/api/tasks") ?? [];
         var updated = rows.Single(task => task.GetProperty("id").GetInt32() == first);
         Assert.Equal("Low", updated.GetProperty("priority").GetString());
         Assert.StartsWith("2026-12-04", updated.GetProperty("dueDate").GetString());
         Assert.Equal("Medium", rows.Single(task => task.GetProperty("id").GetInt32() == second).GetProperty("priority").GetString());
+        using (var denied = await other.PostAsJsonAsync(endpoint + "/undo", new { token = undoToken }))
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using (var undone = await owner.PostAsJsonAsync(endpoint + "/undo", new { token = undoToken }))
+            undone.EnsureSuccessStatusCode();
+        rows = await owner.GetFromJsonAsync<JsonElement[]>("/api/tasks") ?? [];
+        var restored = rows.Single(task => task.GetProperty("id").GetInt32() == first);
+        Assert.Equal("Medium", restored.GetProperty("priority").GetString());
+        Assert.Equal(JsonValueKind.Null, restored.GetProperty("dueDate").ValueKind);
+        using (var repeated = await owner.PostAsJsonAsync(endpoint + "/undo", new { token = undoToken }))
+            repeated.EnsureSuccessStatusCode();
+
+    }
+
+    [Fact]
+    public async Task BatchUndoRejectsNewerEditsAndRollsBackEarlierRestorations()
+    {
+        using var provider = new CapturingProvider {
+            Actions = new[] {
+                new { kind = "priority", taskRef = 1, priority = "High" },
+                new { kind = "priority", taskRef = 2, priority = "Low" }
+            }
+        };
+        await using var factory = new EnabledFactory(provider);
+        await factory.InitializeDatabaseAsync();
+        using var owner = factory.CreateClient();
+        await LoginAccount(owner, "undo-batch@example.test");
+        using var first = await owner.PostAsJsonAsync("/api/tasks", new { title = "First", priority = "Medium" });
+        using var second = await owner.PostAsJsonAsync("/api/tasks", new { title = "Second", priority = "Medium" });
+        var secondId = (await second.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        using var proposed = await owner.PostAsJsonAsync("/api/ai/copilot",
+            new { consent = true, messages = new[] { new { role = "user", text = "Change priorities." } } });
+        var proposal = (await proposed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("batch");
+        const string endpoint = "/api/ai/copilot/actions/batch";
+        using var applied = await owner.PostAsJsonAsync(endpoint, new {
+            confirm = true, token = proposal.GetProperty("token").GetString(),
+            changes = new[] { new { index = 0, priority = "High" }, new { index = 1, priority = "Low" } }
+        });
+        applied.EnsureSuccessStatusCode();
+        var undoToken = (await applied.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("undoToken").GetString();
+        // Return the values to their post-approval state, but leave a newer version.
+        foreach (var title in new[] { "New title", "Second" })
+        {
+            using var edit = await owner.PutAsJsonAsync($"/api/tasks/{secondId}/title", new { title, priority = "Low" });
+            edit.EnsureSuccessStatusCode();
+        }
+        using var undone = await owner.PostAsJsonAsync(endpoint + "/undo", new { token = undoToken });
+        Assert.Equal(HttpStatusCode.Conflict, undone.StatusCode);
+        Assert.Equal("Second", (await undone.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("taskTitle").GetString());
+        var tasks = await owner.GetFromJsonAsync<JsonElement[]>("/api/tasks") ?? [];
+        Assert.Equal("High", tasks.Single(task => task.GetProperty("title").GetString() == "First").GetProperty("priority").GetString());
     }
 
     [Fact]

@@ -137,6 +137,7 @@ test("Copilot batch preview sends only selected and edited changes", async ({ pa
   await page.setViewportSize({ width: 320, height: 700 });
   await installMockApi(page, { aiPlannerEnabled: true });
   const requests = [];
+  const undoRequests = [];
   await page.route("**/api/ai/copilot", route => route.fulfill({ json: {
     reply: "Review the proposed changes.",
     batch: { token: "batch-preview", changes: [
@@ -146,7 +147,13 @@ test("Copilot batch preview sends only selected and edited changes", async ({ pa
   } }));
   await page.route("**/api/ai/copilot/actions/batch", async route => {
     requests.push(route.request().postDataJSON());
-    await route.fulfill({ json: { alreadyApplied: false } });
+    await route.fulfill({ json: { alreadyApplied: false, undoToken: "undo-token", changes: [
+      { taskTitle: "Learn AWS", dateChanged: true, previousDueDate: null, dueDate: "2026-12-06" },
+    ] } });
+  });
+  await page.route("**/api/ai/copilot/actions/batch/undo", async route => {
+    undoRequests.push(route.request().postDataJSON());
+    await route.fulfill({ json: { alreadyUndone: false } });
   });
   await signIn(page);
   await page.getByRole("button", { name: /Ask Copilot/ }).click();
@@ -163,4 +170,10 @@ test("Copilot batch preview sends only selected and edited changes", async ({ pa
   await expect(chat.getByText("Selected changes applied.")).toBeVisible();
   expect(requests).toEqual([{ confirm: true, token: "batch-preview",
     changes: [{ index: 0, priority: null, dueDate: "2026-12-06" }] }]);
+  const receipt = chat.getByRole("region", { name: "Applied batch" });
+  await expect(receipt.getByText("No due date → 2026-12-06", { exact: false })).toBeVisible();
+  expect(undoRequests).toHaveLength(0);
+  await receipt.getByRole("button", { name: "Undo changes" }).click();
+  await expect(chat.getByText("Batch changes undone.")).toBeVisible();
+  expect(undoRequests).toEqual([{ token: "undo-token" }]);
 });

@@ -1,5 +1,6 @@
 import { useLanguage } from "../../i18n/Language.jsx";
 import CopilotMemory from "./CopilotMemory.jsx";
+import CopilotBatchReceipt from "./CopilotBatchReceipt.jsx";
 import CopilotApproval from "./CopilotApproval.jsx";
 import { fetchForSession } from "../../utils/browserSession.js";
 import { useEffect, useRef, useState } from "react";
@@ -61,6 +62,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
   const [messages, setMessages] = useState([]);
   const [workspace, setWorkspace] = useState(null);
   const [batch, setBatch] = useState(null);
+  const [chatReceipt, setChatReceipt] = useState({ generation: 0, receipt: null });
   const [action, setAction] = useState(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -142,6 +144,7 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
     }
   }
   function clear() {
+    setChatReceipt(current => ({ generation: current.generation + 1, receipt: null }));
     request.current?.abort(); request.current = null;
     setBusy(false); setPending(""); setMessages([]); setWorkspace(null); setBatch(null); setAction(null); setDraft(""); setError(""); setConsent(false);
   }
@@ -169,7 +172,11 @@ export default function AiCopilot({ token, tasks, active, onUnauthorized, aiCool
       </div>
       {consent && workspace && <WorkspaceSnapshot workspace={workspace} />}
       {consent && (batch || action) && <CopilotApproval key={batch?.token ?? action.token} action={action} batch={batch} token={token}
-        onUnauthorized={onUnauthorized} onApplied={onApplied} onDismiss={() => { setBatch(null); setAction(null); }} disabled={busy} />}
+        onUnauthorized={onUnauthorized} onApplied={onApplied}
+        onBatchApplied={receipt => setChatReceipt(current => current.generation === chatReceipt.generation
+          ? { ...current, receipt } : current)} onDismiss={() => { setBatch(null); setAction(null); }} disabled={busy} />}
+      {chatReceipt.receipt && <CopilotBatchReceipt key={chatReceipt.receipt.undoToken}
+        receipt={chatReceipt.receipt} token={token} onUnauthorized={onUnauthorized} onUndone={onApplied} />}
       <form onSubmit={send} className="copilot-form">
         <label className="copilot-sr-only" htmlFor="copilot-question">{t("Ask a question")}</label>
         <textarea ref={composer} id="copilot-question" value={draft} onChange={e => setDraft(e.target.value)}

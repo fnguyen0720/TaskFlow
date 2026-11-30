@@ -5,7 +5,7 @@ import { fetchForSession } from "../../utils/browserSession.js";
 const API = import.meta.env.VITE_API_URL || "http://localhost:5143";
 const labels = { create: "Create task", priority: "Change priority", reschedule: "Reschedule task" };
 
-export default function CopilotApproval({ action, batch, token, onUnauthorized, onApplied, onDismiss, disabled }) {
+export default function CopilotApproval({ action, batch, token, onUnauthorized, onApplied, onBatchApplied, onDismiss, disabled }) {
   const { t } = useLanguage();
   const proposals = batch?.changes ?? [action];
   const [edits, setEdits] = useState(() => proposals.map(item => ({
@@ -52,6 +52,8 @@ export default function CopilotApproval({ action, batch, token, onUnauthorized, 
       if (response.status === 400) throw new Error("This proposal may have expired. Review the fields or ask Copilot again.");
       if (!response.ok) throw new Error("Could not confirm the change. You can safely retry.");
       const result = await response.json();
+      if (batch && typeof result.undoToken === "string" && Array.isArray(result.changes) && result.changes.length)
+        onBatchApplied?.({ undoToken: result.undoToken, changes: result.changes });
       setStatus(result.alreadyApplied ? "already-applied" : "applied");
       void onApplied?.();
     } catch (failure) {
