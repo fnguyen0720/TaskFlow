@@ -1,3 +1,4 @@
+import { saveOfflineTasks } from "../utils/offlineTasks.js";
 import { useEffect, useRef, useState } from "react";
 import { useUndoableDelete } from "./useUndoableDelete.js";
 import { fetchWithDiagnostics } from "../utils/diagnostics.js";
@@ -40,7 +41,7 @@ export function useTasks({ token, onUnauthorized, showNotification }) {
   const readStatus = verifiedRead.token === token ? verifiedRead.status : "pending";
 
   const fetchTasks = async () => {
-    if (!token || currentToken.current !== token) return;
+    if (!token || !navigator.onLine || currentToken.current !== token) return;
     activeTaskRead.current?.abort();
     const controller = new AbortController();
     const sequence = ++taskReadSequence.current;
@@ -87,6 +88,7 @@ export function useTasks({ token, onUnauthorized, showNotification }) {
         if (page.length < PAGE_SIZE) break;
       }
       if (isCurrent()) {
+        saveOfflineTasks(token, loadedTasks);
         setTasks(loadedTasks);
         setVerifiedRead({ token, status: loadedTasks.length === 0 ? "confirmed-empty" : "loaded" });
         return true;
@@ -105,7 +107,7 @@ export function useTasks({ token, onUnauthorized, showNotification }) {
     }
   };
 
-  const retryFetchTasks = () => { void fetchTasks(); };
+  const retryFetchTasks = () => fetchTasks();
 
   useEffect(() => {
     // Clear the previous account's tasks when the session changes.
@@ -117,7 +119,9 @@ export function useTasks({ token, onUnauthorized, showNotification }) {
     } else {
       setLoading(false);
     }
+    window.addEventListener("online", retryFetchTasks);
     return () => {
+      window.removeEventListener("online", retryFetchTasks);
       ++taskReadSequence.current;
       activeTaskRead.current?.abort();
       activeTaskRead.current = null;

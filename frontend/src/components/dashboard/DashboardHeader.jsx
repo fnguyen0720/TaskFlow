@@ -1,7 +1,7 @@
 import { useLanguage, LanguageSelect } from "../../i18n/Language.jsx";
 import NotificationCenter from "./NotificationCenter.jsx";
 
-export default function DashboardHeader({ logout, notifications, notificationCenter, notificationSettings, accountIdentity, onOpenTask, onOpenCommand, onOpenPreferences, preferencesReady }) {
+export default function DashboardHeader({ logout, notifications, notificationCenter, notificationSettings, accountIdentity, onOpenTask, onOpenCommand, onOpenPreferences, preferencesReady, offlineControl }) {
   const { t } = useLanguage();
   return (
     <header className="dashboard-header">
@@ -10,6 +10,7 @@ export default function DashboardHeader({ logout, notifications, notificationCen
       </div>
       <div className="dashboard-header-actions">
         <LanguageSelect />
+        {offlineControl}
         <div className="account-identity" aria-live="polite">
           {accountIdentity.status === "loaded" ? (
             <span className="account-identity-email" title={accountIdentity.email}>

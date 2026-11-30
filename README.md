@@ -10,7 +10,7 @@ TaskFlow supports daily task planning, project organization, recurring work, dea
 
 - **Applied AI:** OpenAI Responses API, strict structured JSON outputs, server-side validation, explicit consent, editable human-reviewed task proposals, and transactional creation.
 - **Secure backend:** ASP.NET Core Identity, account-scoped authorization, rate limiting, concurrency checks, and audit/version history.
-- **Product engineering:** responsive React UI, accessible controls, installable online-only PWA, and isolated zero-signup interactive demo.
+- **Product engineering:** responsive React UI, accessible controls, installable PWA, and isolated zero-signup interactive demo.
 - **Quality and delivery:** xUnit integration tests, frontend unit tests, Playwright end-to-end regression tests, GitHub Actions CI/CD, and production smoke checks.
 
 ### Selected implementation milestones
@@ -58,7 +58,11 @@ Choose **Try interactive demo** on the sign-in screen or open [the demo link](ht
 - Schedule recurring tasks and manage reminder and notification preferences.
 - Use weekly and monthly calendars, including drag-and-drop scheduling in the week view and accessible date-based moves.
 - Open the command palette with **Ctrl/⌘ + K** to search and navigate quickly.
-- Use a responsive mobile layout, keyboard-friendly dialogs, accessible focus states, and an installable **online-only PWA**. Offline task editing and synchronization are **not** supported.
+- Use a responsive mobile layout, keyboard-friendly dialogs, accessible focus states, and an installable PWA with opt-in offline task viewing. Editing requires a connection.
+
+### Offline task viewing
+
+While signed in, choose **Save tasks for offline viewing** on a trusted device. TaskFlow saves a read-only copy of task titles, status, priority, and due dates in that browser after a successful task-list load. The copy is tied to the current browser session and can be viewed for up to 24 hours after the last sync. Sign out or turn off offline viewing to remove it. Reconnect to edit tasks and check the current workspace.
 
 ### Language
 
@@ -177,7 +181,7 @@ The feature reuses the existing server-only `AiCoach__Enabled`, `OPENAI_API_KEY`
 ## Architecture
 
 ```text
-Browser / installable online-only PWA
+Browser / installable PWA
               |
               | HTTPS + Bearer token
               v

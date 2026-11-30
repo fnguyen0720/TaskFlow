@@ -40,6 +40,11 @@ jobs:
         working-directory: frontend/e2e
         env:
           CI: "true"
+      - name: Verify offline production build
+        run: npx playwright test --config=playwright.offline.config.js
+        working-directory: frontend/e2e
+        env:
+          CI: "true"
       - name: Upload failure screenshots, traces, and report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -47,5 +52,6 @@ jobs:
           name: playwright-regression-results
           path: |
             frontend/e2e/test-results/
+            frontend/e2e/offline-test-results/
             frontend/e2e/playwright-report/
           retention-days: 7
