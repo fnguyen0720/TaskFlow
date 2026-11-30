@@ -143,7 +143,7 @@ function PlanEditor({ storageKey, date, tasks, token, save, onUnauthorized, onOp
         <ul>{plan.remaining.map(item => <li key={item.taskId}>
           {byId.get(item.taskId)?.title ?? t("Task no longer available")} · {t(item.blocked ? "Waiting on a prerequisite" : "Could not fit in available hours")}
         </li>)}</ul></>}
-      {preview ? <button type="button" onClick={() => approve(preview)}>{t("Approve day plan")}</button>
+      {preview ? <button type="button" className="day-plan-approve" onClick={() => approve(preview)}>{t("Approve day plan")}</button>
         : !editing && <button type="button" onClick={() => { setEditing(true); setMessage(""); }}>{t("Edit day plan")}</button>}
       {saved && editing && <button type="button" onClick={() => {
         setPreview(null); setEditing(false); setError("");

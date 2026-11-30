@@ -2544,13 +2544,52 @@ html, body, #root {
 
 .day-plan {
   display: grid;
+  width: min(100%, 48rem);
   gap: 1rem;
+  background: #171923;
+  color-scheme: dark;
   border: 1px solid #39344e;
   border-radius: .75rem;
   padding: clamp(.65rem, 2.5vw, 1.25rem);
 }
+.day-plan > label, .day-plan-hours label, .day-plan-blocks label {
+  color: #c4bfd5;
+  font-size: .875rem;
+}
+.day-plan > label { display: grid; justify-items: start; gap: .35rem; }
+.day-plan legend { margin-bottom: .55rem; font-weight: 700; }
 .day-plan fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.day-plan input { max-width: 100%; }
+.day-plan input, .day-plan button {
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid #4d4664;
+  border-radius: .55rem;
+  padding: .5rem .75rem;
+  background: #11131c;
+  color: #eeeaf8;
+}
+.day-plan input { min-width: 0; }
+.day-plan input::placeholder { color: #a19ab1; }
+.day-plan button { background: #302946; cursor: pointer; }
+.day-plan button:hover:not(:disabled) { background: #3d3459; }
+.day-plan button[type="submit"], .day-plan button.day-plan-approve {
+  background: #6652bc;
+  border-color: #907de1;
+  color: #fff;
+  font-weight: 700;
+}
+.day-plan button[type="submit"]:hover:not(:disabled),
+.day-plan button.day-plan-approve:hover { background: #735fce; }
+.day-plan button:disabled {
+  background: #292538;
+  border-color: #3e374e;
+  color: #aaa1bb;
+  cursor: not-allowed;
+}
+.day-plan :is(input, button):focus-visible {
+  outline: 2px solid #b6a4ff;
+  outline-offset: 2px;
+}
 .day-plan-hours { display: flex; flex-wrap: wrap; gap: .75rem; }
 .day-plan-hours label, .day-plan-blocks label { display: grid; gap: .3rem; }
 .day-plan-estimates {
@@ -2567,11 +2606,24 @@ html, body, #root {
   gap: .5rem;
   overflow-wrap: anywhere;
 }
+.day-plan-estimates label {
+  background: #1e202d;
+  border-radius: .55rem;
+  padding: .35rem .5rem .35rem .75rem;
+}
+.day-plan-estimates label:focus-within { background: #28243a; }
 .day-plan-estimates input { width: 6.75rem; }
+.day-plan-results :is(h3, h4) { color: #eeeaf8; }
+.day-plan-results p { color: #c4bfd5; }
+@media (max-width: 420px) {
+  .day-plan-estimates input { width: 5.75rem; padding-inline: .45rem; }
+  .day-plan-blocks li > label { grid-column: 1 / -1; grid-row: auto; justify-items: start; }
+}
 .day-plan-results button { margin: .25rem .4rem .25rem 0; }
 .day-plan-blocks { list-style: none; padding: 0; display: grid; gap: .4rem; }
 .day-plan-blocks li { background: #232037; border-radius: .5rem; padding: .55rem; }
 .day-plan-blocks li > button, .day-plan-blocks li > span { grid-column: 1; text-align: left; }
 .day-plan-blocks li > label { grid-column: 2; grid-row: 1 / span 2; }
 .day-plan-timeline { position: relative; height: 2rem; background: #232037; border-radius: .4rem; }
-.day-plan-timeline > span { position: absolute; height: 100%; background: #7865d1; outline: 1px solid #232037; border-radius: .4rem; cursor: grab; }
+.day-plan-timeline > span { position: absolute; height: 100%; background: #7865d1; outline: 1px solid #232037; border-radius: .4rem; }
+.day-plan-timeline > span[draggable="true"] { cursor: grab; }
