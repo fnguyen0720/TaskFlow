@@ -212,3 +212,42 @@ test("demo date picker paints readable text while retaining an accessible native
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+test("demo Copilot previews, applies, and undoes an edited proposal entirely locally", async ({ page }) => {
+  const calls = [];
+  page.on("request", request => {
+    if (request.url().includes("/mock-api/") || request.url().includes("/browser-session/") ||
+      request.url().includes("api.openai.com")) calls.push(request.url());
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/?demo=1");
+  const copilot = page.getByRole("region", { name: "Demo Copilot" });
+  const list = page.getByRole("list", { name: "Tasks", exact: true });
+  await copilot.getByRole("button", { name: "Try Copilot" }).click();
+  const ask = copilot.getByRole("button", { name: "Ask: Add a high-priority project update" });
+  await ask.click();
+  const proposal = copilot.getByRole("form", { name: "Review demo proposal" });
+  await expect(proposal.getByLabel("Task title")).toHaveValue("Write a project update");
+  await expect(proposal.getByLabel("Priority")).toHaveValue("High");
+  await expect(list.getByRole("listitem")).toHaveCount(4);
+  await proposal.getByLabel("Task title").fill("Share the demo update");
+  await proposal.getByLabel("Priority").selectOption("Low");
+  await proposal.getByRole("button", { name: "Apply to demo" }).click();
+  const added = list.getByRole("listitem").filter({ hasText: "Share the demo update" });
+  await expect(added).toContainText("Low");
+  await copilot.getByRole("button", { name: "Undo demo change" }).click();
+  await expect(added).toHaveCount(0);
+  await expect(list.getByRole("listitem")).toHaveCount(4);
+
+  await ask.click();
+  await proposal.getByRole("button", { name: "Apply to demo" }).click();
+  await list.getByRole("button", { name: "Mark complete: Write a project update" }).click();
+  await copilot.getByRole("button", { name: "Undo demo change" }).click();
+  await expect(copilot.getByRole("status")).toContainText("Your changes were kept.");
+  await expect(list.getByRole("button", { name: "Mark incomplete: Write a project update" })).toBeVisible();
+  await page.getByRole("button", { name: "Reset demo" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(4);
+  await expect(copilot.getByRole("button", { name: "Try Copilot" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(calls).toEqual([]);
+});

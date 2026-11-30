@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import DemoCopilot from "./DemoCopilot.jsx";
 import DashboardOverview from "../dashboard/DashboardOverview.jsx";
 import DailyFocus from "../dashboard/DailyFocus.jsx";
 import MobileBottomNav from "../dashboard/MobileBottomNav.jsx";
@@ -76,6 +77,7 @@ function DemoDetails({ task, onClose, onEdit }) {
 export default function DemoWorkspace({ onExit }) {
   const [tasks, setTasks] = useState(sampleTasks);
   const nextId = useRef(5);
+  const [demoRevision, setDemoRevision] = useState(0);
   const [draft, setDraft] = useState(emptyDraft);
   const [showOptions, setShowOptions] = useState(false);
   const [view, setView] = useState("all");
@@ -114,10 +116,7 @@ export default function DemoWorkspace({ onExit }) {
     event.preventDefault();
     const title = draft.title.trim();
     if (!title) return;
-    setTasks(current => [...current, {
-      id: nextId.current++, title, priority: draft.priority,
-      category: "General", dueDate: draft.dueDate || null, completed: false,
-    }]);
+    createDemoTask({ ...draft, title });
     setDraft(emptyDraft());
     setShowOptions(false);
   }
@@ -134,7 +133,20 @@ export default function DemoWorkspace({ onExit }) {
     setEditing(null);
   }
 
+  function createDemoTask({ title, priority, dueDate }) {
+    const task = { id: nextId.current++, title, priority, category: "General", dueDate: dueDate || null, completed: false };
+    setTasks(current => [...current, task]);
+    return task;
+  }
+
+  function undoCopilotTask(task) {
+    if (!tasks.includes(task)) return false;
+    setTasks(current => current.filter(item => item !== task));
+    return true;
+  }
+
   function resetDemo() {
+    setDemoRevision(value => value + 1);
     setTasks(sampleTasks());
     nextId.current = 5;
     setDraft(emptyDraft());
@@ -188,6 +200,7 @@ export default function DemoWorkspace({ onExit }) {
       </header>
       <p className="demo-explainer">Try it freely. These are sample tasks, and your changes disappear when you leave or refresh. No account or server needed.</p>
       <DashboardOverview {...stats} />
+      <DemoCopilot key={demoRevision} onApply={createDemoTask} onUndo={undoCopilotTask} />
       <DailyFocus tasks={tasks} onOpenTask={setDetailId} onView={changeView} />
       <section className="task-panel" aria-label="Task management">
         <nav className="planner-nav" aria-label="Task views">
